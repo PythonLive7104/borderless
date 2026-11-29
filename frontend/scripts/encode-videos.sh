@@ -51,7 +51,7 @@ kb()    { echo $(( ($(wc -c < "$1") + 1023) / 1024 )); }
 # what HelpVideo.tsx asks for, the alternatives are what the recording may
 # actually be called, tried in order. Adding a walkthrough means adding a row
 # here and a <HelpVideo name="..."> on the page.
-for entry in "traffic-rules:traffic-rules|traffic" "shield:shield" "redirection:redirection|links"; do
+for entry in "traffic-rules:traffic-rules|traffic" "shield:shield" "redirection:redirection|links" "website:website"; do
   name="${entry%%:*}"
   src=""
   for base in $(echo "${entry#*:}" | tr '|' ' '); do

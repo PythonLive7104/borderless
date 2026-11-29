@@ -1,0 +1,78 @@
+<!-- TryNoBot - Black Friday broadcast body.
+     Paste this into Django admin - Users - "Send an email" action. That mailer
+     adds the TryNoBot header, footer, unsubscribe line and plain-text version
+     automatically, so this file is only the letter body (no doctype/header).
+     Before sending, confirm these two values match your server .env:
+       code  BLACKFRIDAY8899   matches BLACKFRIDAY_CODE
+       date  December 31, 2026  matches BLACKFRIDAY_ENDS
+     Suggested subject line:  Black Friday: 2x your Pro plan, same price -->
+
+<p style="margin:0 0 20px;">Hi there,</p>
+
+<!-- Hero -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-radius:14px;overflow:hidden;background-color:#0b1020;background-image:linear-gradient(135deg,#0b1020,#1e1b4b);">
+  <tr><td style="padding:30px 28px;">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;color:#fbbf24;text-transform:uppercase;">&#128293; Black Friday &middot; Limited time</div>
+    <div style="margin-top:12px;font-size:30px;line-height:1.15;font-weight:800;color:#ffffff;letter-spacing:-.02em;">Double your Pro plan.<br>Same price.</div>
+    <p style="margin:14px 0 0;font-size:15px;line-height:1.6;color:#c7d2fe;">
+      Enter one code at checkout and your Pro plan runs <b style="color:#ffffff;">twice as long</b> &mdash; two weeks, two months or two years for the price of one. Pro is our top tier: the highest limits, private domains and dedicated support, now with double the runway.
+    </p>
+  </td></tr>
+</table>
+
+<!-- Code + expiry -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px;">
+  <tr><td align="center" style="padding:18px;border:2px dashed #f59e0b;border-radius:12px;background-color:#fffbeb;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:.12em;color:#b45309;text-transform:uppercase;">Your code</div>
+    <div style="margin-top:6px;font-family:'Courier New',Courier,monospace;font-size:26px;font-weight:800;letter-spacing:.06em;color:#0f172a;">BLACKFRIDAY8899</div>
+    <div style="margin-top:8px;font-size:13px;color:#92400e;">Ends <b>December 31, 2026</b> &middot; Pro plans only</div>
+  </td></tr>
+</table>
+
+<!-- Value at each interval -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;border:1px solid #e2e8f0;border-radius:12px;">
+  <tr>
+    <td style="padding:14px 18px;border-bottom:1px solid #eef2f7;">
+      <span style="font-size:15px;color:#334155;">Buy <b>1 week</b> of Pro</span>
+    </td>
+    <td align="right" style="padding:14px 18px;border-bottom:1px solid #eef2f7;white-space:nowrap;">
+      <b style="font-size:15px;color:#0f172a;">Get 2 weeks</b> <span style="color:#94a3b8;font-size:13px;">&middot; $70</span>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:14px 18px;border-bottom:1px solid #eef2f7;">
+      <span style="font-size:15px;color:#334155;">Buy <b>1 month</b> of Pro</span>
+    </td>
+    <td align="right" style="padding:14px 18px;border-bottom:1px solid #eef2f7;white-space:nowrap;">
+      <b style="font-size:15px;color:#0f172a;">Get 2 months</b> <span style="color:#94a3b8;font-size:13px;">&middot; $199</span>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:14px 18px;">
+      <span style="font-size:15px;color:#334155;">Buy <b>1 year</b> of Pro</span>
+      <span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background-color:#fef3c7;color:#92400e;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">Best value</span>
+    </td>
+    <td align="right" style="padding:14px 18px;white-space:nowrap;">
+      <b style="font-size:15px;color:#0f172a;">Get 2 years</b> <span style="color:#94a3b8;font-size:13px;">&middot; $1,990</span>
+    </td>
+  </tr>
+</table>
+
+<!-- CTA -->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:28px auto 0;">
+  <tr><td align="center" style="border-radius:10px;background-color:#f59e0b;">
+    <a href="https://trynobot.com/dashboard/billing" style="display:inline-block;padding:14px 34px;font-size:15px;font-weight:700;color:#111827;text-decoration:none;border-radius:10px;">Claim your 2&times; offer &rarr;</a>
+  </td></tr>
+</table>
+<p style="margin:10px 0 0;text-align:center;font-size:12px;color:#94a3b8;">
+  Pick Pro at any length &rarr; enter <b style="color:#64748b;">BLACKFRIDAY8899</b> at checkout &rarr; enjoy double the time.
+</p>
+
+<!-- Reassurance -->
+<p style="margin:26px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#64748b;">
+  No auto-renew &middot; unused days roll over when you renew or switch &middot; cancel anytime by simply not renewing.
+</p>
+
+<p style="margin:24px 0 0;">Every fake click you block is budget back in your pocket. This is the cheapest the extra runway will be all year.</p>
+<p style="margin:16px 0 0;">Questions? Just reply to this email &mdash; a real person answers.</p>
+<p style="margin:14px 0 0;">&mdash; The TryNoBot team</p>

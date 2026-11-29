@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PageNote from "../../components/dashboard/PageNote";
+import HelpVideo from "../../components/dashboard/HelpVideo";
 import { useWorkspace } from "../../context/WorkspaceContext";
 import { websiteApi, billingApi, type Website, type Usage } from "../../lib/api";
 import Button from "../../components/ui/Button";
@@ -82,6 +83,8 @@ export default function Websites() {
   return (
     <div>
       <PageNote id="websites">Add every website you want to protect here. Each one gives you a small code snippet to paste into your site — once it's in, we start checking your visitors. <b>Add a website, then open it to get the snippet.</b></PageNote>
+      <HelpVideo name="website" minutes="3 min"
+        title="How to add your website" />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">Websites</h1>
