@@ -52,41 +52,92 @@ def create_request(organization, plan, interval, user, amount_usd) -> BtcPayment
     )
 
 
+def create_domain_request(organization, user, amount_usd, *,
+                          renew_domain=None, requested_domain=None,
+                          requested_host="") -> BtcPayment:
+    """Record a pending BTC payment for a PRIVATE DOMAIN.
+
+    Like create_request it hands over nothing: an admin confirm creates and
+    fulfils the purchase (see confirm). The target is snapshotted so the buyer
+    never chooses again - normally exactly one of renew_domain / requested_domain
+    / requested_host is set; all-unset means "any domain from stock".
+    """
+    return BtcPayment.objects.create(
+        organization=organization,
+        kind=BtcPayment.Kind.PRIVATE_DOMAIN,
+        plan=None,
+        interval="",
+        amount_usd=Decimal(str(amount_usd)),
+        address=address(),
+        created_by=user,
+        pd_renew_domain=renew_domain,
+        pd_requested_domain=requested_domain,
+        pd_requested_host=requested_host or "",
+        status=BtcPayment.Status.PENDING,
+    )
+
+
 @transaction.atomic
 def confirm(payment: BtcPayment, admin_user=None) -> bool:
-    """Confirm receipt and activate the plan. Returns True if it activated now.
+    """Confirm receipt and grant what was bought. True if it activated now.
 
     Idempotent by construction: the row is locked and re-read, so a double-click
     or a retried admin action confirms once. Anything not PENDING is a no-op,
-    which is what stops a second confirm re-activating or paying the referral
-    again.
+    which is what stops a second confirm re-activating, re-assigning a domain or
+    paying a referral again.
     """
     payment = BtcPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status != BtcPayment.Status.PENDING:
         return False
 
-    sub = Subscription.objects.filter(organization_id=payment.organization_id).first()
-    if sub is None:
-        # Every workspace has a subscription row from signup; if somehow not,
-        # refuse rather than invent one, so a billing anomaly is visible.
-        payment.status = BtcPayment.Status.REJECTED
-        payment.admin_note = "No subscription row for this workspace."
-        payment.reviewed_by = admin_user
-        payment.reviewed_at = timezone.now()
-        payment.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at"])
-        return False
+    if payment.kind == BtcPayment.Kind.PRIVATE_DOMAIN:
+        # No subscription involved: create and fulfil the domain purchase.
+        _fulfil_private_domain(payment)
+    else:
+        sub = Subscription.objects.filter(organization_id=payment.organization_id).first()
+        if sub is None:
+            # Every workspace has a subscription row from signup; if somehow not,
+            # refuse rather than invent one, so a billing anomaly is visible.
+            payment.status = BtcPayment.Status.REJECTED
+            payment.admin_note = "No subscription row for this workspace."
+            payment.reviewed_by = admin_user
+            payment.reviewed_at = timezone.now()
+            payment.save(update_fields=["status", "admin_note", "reviewed_by", "reviewed_at"])
+            return False
 
-    # The one activation path, shared with card/crypto. paid_ref marks that real
-    # money changed hands, so the referral payout fires — keyed on this payment's
-    # id, so confirming the same payment twice can never pay a referrer twice.
-    from apps.billing.views import _activate
-    _activate(sub, payment.plan, payment.interval, paid_ref=f"btc:{payment.id}")
+        # The one activation path, shared with card/crypto. paid_ref marks that
+        # real money changed hands, so the referral payout fires, keyed on this
+        # payment's id so confirming twice can never pay a referrer twice.
+        from apps.billing.views import _activate
+        _activate(sub, payment.plan, payment.interval, paid_ref=f"btc:{payment.id}")
 
     payment.status = BtcPayment.Status.CONFIRMED
     payment.reviewed_by = admin_user
     payment.reviewed_at = timezone.now()
     payment.save(update_fields=["status", "reviewed_by", "reviewed_at"])
     return True
+
+
+def _fulfil_private_domain(payment: BtcPayment) -> None:
+    """Create the private-domain purchase this payment stands for and fulfil it
+    from stock (or queue it for the paid-but-no-stock backlog).
+
+    Mirrors PrivateDomainWalletView without the wallet debit - the coins are the
+    payment. Runs inside confirm()'s transaction, so any failure here rolls the
+    whole confirm back and the payment stays PENDING for another attempt.
+    """
+    from apps.links.models import PrivateDomainPurchase
+    from apps.links.purchases import mark_paid
+    purchase = PrivateDomainPurchase.objects.create(
+        organization_id=payment.organization_id,
+        user=payment.created_by,
+        amount=int(round(float(payment.amount_usd))),
+        renew_domain_id=payment.pd_renew_domain_id,
+        requested_domain_id=payment.pd_requested_domain_id,
+        requested_host=payment.pd_requested_host or "",
+        note=f"Paid by Bitcoin (btc {payment.id})"[:200],
+    )
+    mark_paid(purchase)
 
 
 @transaction.atomic

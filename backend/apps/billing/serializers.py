@@ -32,9 +32,22 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 class BtcPaymentSerializer(serializers.ModelSerializer):
     plan_slug = serializers.CharField(source="plan.slug", read_only=True)
     plan_name = serializers.CharField(source="plan.name", read_only=True)
+    # One human line for what this payment buys, so a private-domain payment,
+    # which has no plan, still reads clearly in the UI and the admin.
+    label = serializers.SerializerMethodField()
 
     class Meta:
         model = BtcPayment
-        fields = ["id", "plan_slug", "plan_name", "interval", "amount_usd",
-                  "address", "status", "tx_reference", "created_at", "reviewed_at"]
+        fields = ["id", "kind", "plan_slug", "plan_name", "label", "interval",
+                  "amount_usd", "address", "status", "tx_reference",
+                  "created_at", "reviewed_at"]
         read_only_fields = fields
+
+    def get_label(self, obj):
+        if obj.kind == BtcPayment.Kind.PRIVATE_DOMAIN:
+            if obj.pd_renew_domain_id:
+                return f"Renew {obj.pd_renew_domain.host}"
+            if obj.pd_requested_domain_id:
+                return obj.pd_requested_domain.host
+            return obj.pd_requested_host or "Private domain"
+        return obj.plan.name if obj.plan_id else "Plan"

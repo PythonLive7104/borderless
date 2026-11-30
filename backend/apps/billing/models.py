@@ -352,9 +352,27 @@ class BtcPayment(models.Model):
     # Snapshotted by slug + interval, not a plan FK alone: a plan's price or
     # availability can change between request and confirmation, and the admin is
     # confirming what the customer was quoted, not today's catalogue.
-    plan = models.ForeignKey("billing.Plan", on_delete=models.PROTECT,
-                             related_name="btc_payments")
-    interval = models.CharField(max_length=10, default=WEEKLY)
+    class Kind(models.TextChoices):
+        PLAN = "plan", "Plan subscription"
+        PRIVATE_DOMAIN = "private_domain", "Private domain"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices,
+                            default=Kind.PLAN, db_index=True)
+    # Null for a private-domain payment, which has no plan or interval. A plan
+    # payment is snapshotted by slug + interval (see the class docstring).
+    plan = models.ForeignKey("billing.Plan", on_delete=models.PROTECT, null=True,
+                             blank=True, related_name="btc_payments")
+    interval = models.CharField(max_length=10, default=WEEKLY, blank=True)
+    # A private-domain payment snapshots its target here, so an admin confirm can
+    # create and fulfil the purchase without the customer choosing again. The
+    # app-refs are strings so billing keeps no import-time dependency on links.
+    pd_renew_domain = models.ForeignKey(
+        "links.ShortDomain", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+")
+    pd_requested_domain = models.ForeignKey(
+        "links.ShortDomain", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+")
+    pd_requested_host = models.CharField(max_length=253, blank=True, default="")
     amount_usd = models.DecimalField(max_digits=10, decimal_places=2)
     # The address shown to this customer, captured so the record is self-contained
     # even if BTC_PAYMENT_ADDRESS is later rotated.
@@ -376,4 +394,6 @@ class BtcPayment(models.Model):
         indexes = [models.Index(fields=["organization", "status"])]
 
     def __str__(self):
-        return f"BTC ${self.amount_usd} {self.plan_id} ({self.status})"
+        what = self.plan_id if self.kind == self.Kind.PLAN else (
+            self.pd_requested_host or "private domain")
+        return f"BTC ${self.amount_usd} {what} ({self.status})"

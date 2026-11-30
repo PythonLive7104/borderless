@@ -4,8 +4,10 @@ import PageNote from "../../components/dashboard/PageNote";
 import HelpVideo from "../../components/dashboard/HelpVideo";
 import CustomDomainPanel from "../../components/dashboard/CustomDomainPanel";
 import RequestDomain, { SOURCING_HOURS } from "../../components/dashboard/RequestDomain";
+import BtcAddress from "../../components/dashboard/BtcAddress";
+import { usePaymentMethods } from "../../lib/usePaymentMethods";
 import { useWorkspace } from "../../context/WorkspaceContext";
-import { linkApi, websiteApi, billingApi, type ChallengeStyle, type PrivateDomains, type ShortDomain, type ShortLink, type BotAction, type Website, type Subscription } from "../../lib/api";
+import { linkApi, websiteApi, billingApi, type BtcPayment, type ChallengeStyle, type PrivateDomains, type ShortDomain, type ShortLink, type BotAction, type Website, type Subscription } from "../../lib/api";
 import { useLivePoll } from "../../lib/useLivePoll";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
@@ -96,6 +98,13 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const { confirm, notify } = useDialog();
+  const payMethods = usePaymentMethods();
+  const btcEnabled = !!payMethods?.methods.includes("bitcoin");
+  // Direct Bitcoin: `btcView` drives the address modal; `pendingBtc` is the
+  // standing reminder that a payment is still awaiting an admin's confirmation.
+  const [btcView, setBtcView] = useState<BtcPayment | null>(null);
+  const [pendingBtc, setPendingBtc] = useState<BtcPayment | null>(null);
+  const [btcBusy, setBtcBusy] = useState(false);
   // Server-served, so the price on the button is always the one on the invoice.
   const price = priv.price ?? 10;
   const stock = priv.stock ?? [];
@@ -130,8 +139,53 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
       setMsg(e?.data?.detail || "Could not start the purchase.");
     } finally { setBusy(false); }
   }
+
+  // An admin confirms receipt and the domain is assigned then — never before.
+  // On mount we learn whether one is already in flight, so the reminder shows.
+  useEffect(() => {
+    if (!btcEnabled) return;
+    let alive = true;
+    linkApi.btcDomainStatus(orgId)
+      .then(({ payment }) => { if (alive) setPendingBtc(payment && payment.status === "pending" ? payment : null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [orgId, btcEnabled]);
+
+  async function startBtc(opts: { domain?: number; renew_domain?: number }) {
+    setBtcBusy(true); setMsg("");
+    try {
+      const p = await linkApi.btcDomainStart(orgId, opts);
+      setBtcView(p); setPendingBtc(p); setPicking(false);
+    } catch (e: any) {
+      setMsg(e?.data?.detail || "Could not start the Bitcoin payment.");
+    } finally { setBtcBusy(false); }
+  }
+
+  async function refreshBtc() {
+    setBtcBusy(true);
+    try {
+      const { payment } = await linkApi.btcDomainStatus(orgId);
+      if (payment && payment.status === "confirmed") {
+        setBtcView(null); setPendingBtc(null);
+        notify("Bitcoin payment confirmed — your private domain is ready.");
+        onChanged();
+      } else if (payment && payment.status === "rejected") {
+        setBtcView(null); setPendingBtc(null);
+        notify("That Bitcoin payment was marked not received. Nothing was charged.", "danger");
+      } else {
+        setPendingBtc(payment && payment.status === "pending" ? payment : null);
+      }
+    } catch { /* ignore */ } finally { setBtcBusy(false); }
+  }
   return (
     <div className="card shadow-soft mt-5 p-5">
+      {pendingBtc && (
+        <button type="button" onClick={() => setBtcView(pendingBtc)}
+          className="mb-4 flex w-full items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-left text-xs text-amber-800 hover:bg-amber-500/15">
+          <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-500" />
+          <span>A <b>${pendingBtc.amount_usd}</b> Bitcoin payment for {pendingBtc.label || "a private domain"} is awaiting confirmation — tap to see the address.</span>
+        </button>
+      )}
       {owned > 0 ? (
         <>
           <div className="text-sm font-bold">Your private {owned === 1 ? "domain" : "domains"}</div>
@@ -174,9 +228,18 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
                   </div>
                   {canManage && (
                     lapsed || soon ? (
-                      <Button onClick={() => buy(d.id)} variant="outline" disabled={busy}>
-                        {busy ? "…" : `Renew · $${price}${per}`}
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button onClick={() => buy(d.id)} variant="outline" disabled={busy}>
+                          {busy ? "…" : `Renew · $${price}${per}`}
+                        </Button>
+                        {btcEnabled && (
+                          <button type="button" onClick={() => startBtc({ renew_domain: d.id })}
+                            disabled={btcBusy} title="Renew with Bitcoin"
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-500/40 text-base font-bold text-amber-600 transition hover:bg-amber-500/10 disabled:opacity-60">
+                            ₿
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       // Still offered, because renewing early stacks onto the time
                       // already left rather than wasting it — but as a quiet link,
@@ -289,6 +352,13 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
           <Button variant="outline" onClick={() => setPicking(false)} disabled={busy}>
             Not now
           </Button>
+          {btcEnabled && (
+            <button type="button" onClick={() => picked !== null && startBtc({ domain: picked })}
+              disabled={btcBusy || picked === null}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-500/10 disabled:opacity-50">
+              <span className="text-base leading-none">₿</span> {btcBusy ? "Starting…" : "Pay with Bitcoin"}
+            </button>
+          )}
           <Button
             onClick={() => picked && start(undefined, picked)}
             disabled={busy || picked === null}
@@ -296,6 +366,18 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
             {busy ? "Starting\u2026" : `Continue to payment \u00b7 $${price}`}
           </Button>
         </div>
+      </Modal>
+
+      <Modal open={!!btcView} onClose={() => setBtcView(null)} title="Send your Bitcoin">
+        {btcView && (
+          <BtcAddress
+            address={btcView.address}
+            amountUsd={btcView.amount_usd}
+            description={<>Send <b className="text-fg">${btcView.amount_usd}</b> in Bitcoin for <b className="text-fg">{btcView.label || "your private domain"}</b>. It is assigned to you once we confirm the payment — usually within a few hours.</>}
+            onRefresh={refreshBtc}
+            refreshing={btcBusy}
+          />
+        )}
       </Modal>
     </div>
   );

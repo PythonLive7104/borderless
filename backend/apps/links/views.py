@@ -604,3 +604,83 @@ class PrivateDomainWalletView(views.APIView):
             "awaiting_stock": domain is None,
             "requested_host": requested_host,
         }, status=201)
+
+
+class PrivateDomainBtcView(views.APIView):
+    """POST {organization, domain?|renew_domain?|requested_host?} - start a direct
+    Bitcoin payment for a private domain.
+
+    Records intent only and returns the address + amount; it hands over nothing.
+    An admin confirms the coins arrived (billing admin) and the domain is then
+    assigned from stock, or queued on the paid-but-no-stock backlog, exactly as
+    the card and wallet paths do. Same three shapes as the wallet endpoint: a
+    stock domain, a renewal, or an order for a host we do not yet hold.
+    """
+    permission_classes = [IsAuthenticated, HasWorkspaceAccess]
+
+    def post(self, request):
+        from apps.billing import btcpay
+        from apps.billing.models import link_shortener_enabled
+        from apps.billing.serializers import BtcPaymentSerializer
+        from apps.organizations.models import OrganizationMember
+        from .customdomains import valid_host
+        from .models import ShortDomain
+
+        org_id = request.data.get("organization")
+        m = OrganizationMember.objects.filter(organization_id=org_id, user=request.user).first()
+        if not m or not m.can_manage:
+            return Response({"detail": "Only Owners and Admins can buy a domain."}, status=403)
+        if not link_shortener_enabled(org_id):
+            return Response({"detail": "A private domain is an add-on to a paid plan. "
+                                       "Start a plan first."}, status=403)
+        if not btcpay.is_enabled():
+            return Response({"detail": "Bitcoin payment isn't available right now."}, status=404)
+
+        renew_domain = None
+        if renew_id := request.data.get("renew_domain"):
+            renew_domain = ShortDomain.private_for(org_id).filter(pk=renew_id).first()
+            if not renew_domain:
+                return Response({"detail": "That domain isn't one of yours to renew."}, status=400)
+
+        requested_domain = None
+        if (requested_id := request.data.get("domain")) and not renew_domain:
+            requested_domain = ShortDomain.private_stock().filter(pk=requested_id).first()
+            if not requested_domain:
+                return Response(
+                    {"detail": "That domain is no longer available. Pick another."}, status=400)
+
+        requested_host = ""
+        if not renew_domain and not requested_domain:
+            requested_host = str(request.data.get("requested_host", "")).strip().lower()
+            requested_host = requested_host.replace("https://", "").replace("http://", "").split("/")[0]
+            if requested_host and not valid_host(requested_host):
+                return Response({"detail": "That doesn't look like a valid domain "
+                                           "(e.g. go-acme.com)."}, status=400)
+            if requested_host and ShortDomain.objects.filter(host=requested_host).exists():
+                return Response({"detail": "That domain is already on the platform. "
+                                           "Pick it from the list instead."}, status=409)
+
+        price = int(getattr(settings, "PRIVATE_DOMAIN_PRICE", 25))
+        payment = btcpay.create_domain_request(
+            m.organization, request.user, price,
+            renew_domain=renew_domain, requested_domain=requested_domain,
+            requested_host=requested_host)
+        return Response(BtcPaymentSerializer(payment).data, status=201)
+
+
+class PrivateDomainBtcStatusView(views.APIView):
+    """GET ?organization= - the newest private-domain Bitcoin payment, for the
+    page to poll until an admin confirms it."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.billing.models import BtcPayment
+        from apps.billing.serializers import BtcPaymentSerializer
+        from apps.organizations.models import OrganizationMember
+        org_id = request.query_params.get("organization")
+        if not OrganizationMember.objects.filter(organization_id=org_id, user=request.user).exists():
+            return Response({"detail": "Not a member."}, status=403)
+        payment = (BtcPayment.objects
+                   .filter(organization_id=org_id, kind=BtcPayment.Kind.PRIVATE_DOMAIN)
+                   .first())  # newest by Meta ordering
+        return Response({"payment": BtcPaymentSerializer(payment).data if payment else None})

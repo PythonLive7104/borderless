@@ -38,11 +38,17 @@ class BtcPaymentAdmin(admin.ModelAdmin):
     afterwards. Both actions are idempotent: re-running on an already-decided
     payment does nothing, so a double-click can't double-activate.
     """
-    list_display = ("created_at", "organization", "plan", "interval", "amount_usd",
-                    "status", "tx_reference", "reviewed_by", "reviewed_at")
-    list_filter = ("status", "interval")
+    list_display = ("created_at", "organization", "kind", "label", "plan", "interval",
+                    "amount_usd", "status", "tx_reference", "reviewed_by", "reviewed_at")
+    list_filter = ("status", "kind", "interval")
+
+    @admin.display(description="For")
+    def label(self, obj):
+        from .serializers import BtcPaymentSerializer
+        return BtcPaymentSerializer().get_label(obj)
     search_fields = ("organization__name", "organization__slug", "tx_reference", "address")
-    readonly_fields = ("organization", "plan", "interval", "amount_usd", "address",
+    readonly_fields = ("organization", "kind", "plan", "interval", "amount_usd", "address",
+                       "pd_renew_domain", "pd_requested_domain", "pd_requested_host",
                        "created_by", "created_at", "reviewed_by", "reviewed_at")
     # status leads the filters so the pending queue is one click away.
     actions = ("confirm_payments", "reject_payments")
@@ -55,7 +61,7 @@ class BtcPaymentAdmin(admin.ModelAdmin):
                 done += 1
             else:
                 skipped += 1
-        msg = f"{done} payment(s) confirmed and the plan activated."
+        msg = f"{done} payment(s) confirmed and granted (plan or private domain)."
         if skipped:
             msg += f" {skipped} skipped — not pending (already decided)."
         self.message_user(request, msg)

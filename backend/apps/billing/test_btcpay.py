@@ -16,6 +16,8 @@ from rest_framework.test import APIClient
 from apps.billing import btcpay
 from apps.billing.models import BtcPayment, Plan, Subscription
 from apps.organizations.models import OrganizationMember, Role, create_workspace
+from django.utils import timezone
+from apps.links.models import PrivateDomainPurchase, ShortDomain
 
 ADDR = "1MTEV6vExwn42Jc2THTQk1ts4PyjVwrzmf"
 ON = dict(BTC_PAYMENT_ADDRESS=ADDR)
@@ -191,3 +193,103 @@ class AdminActionTest(TestCase):
 class _Msgs:
     def __init__(self): self.sent = []
     def add(self, level, message, extra_tags=""): self.sent.append(str(message))
+
+
+
+def _stock(host="stock.cc"):
+    """A registered, verified, unsold private domain — what private_stock() sees."""
+    return ShortDomain.objects.create(host=host, active=True, is_shared=False,
+                                      verified_at=timezone.now())
+
+
+@override_settings(**ON, PRIVATE_DOMAIN_PRICE=10)
+class DomainPaymentTest(TestCase):
+    """BTC for a PRIVATE DOMAIN. The money-safety rule is the plan rule applied to
+    the domain path: starting hands over nothing, an admin confirm creates and
+    fulfils the purchase exactly once, and a rejected or repeated confirm assigns
+    no domain."""
+
+    def setUp(self):
+        self.org = create_workspace(_user("d@btc.example"), "Acme")
+        self.admin = _user("dadmin@btc.example")
+
+    def test_starting_records_intent_and_hands_over_no_domain(self):
+        stock = _stock()
+        p = btcpay.create_domain_request(self.org, self.org.owner, 10,
+                                         requested_domain=stock)
+        self.assertEqual(p.status, "pending")
+        self.assertEqual(p.kind, BtcPayment.Kind.PRIVATE_DOMAIN)
+        self.assertIsNone(p.plan_id)
+        # Nothing is created or handed over until an admin confirms.
+        self.assertFalse(PrivateDomainPurchase.objects.filter(organization=self.org).exists())
+        stock.refresh_from_db()
+        self.assertIsNone(stock.organization_id)
+
+    def test_confirming_creates_the_purchase_and_assigns_the_domain(self):
+        stock = _stock()
+        p = btcpay.create_domain_request(self.org, self.org.owner, 10,
+                                         requested_domain=stock)
+        self.assertTrue(btcpay.confirm(p, admin_user=self.admin))
+        p.refresh_from_db()
+        self.assertEqual(p.status, "confirmed")
+        self.assertEqual(p.reviewed_by, self.admin)
+        # The buyer now owns the domain they picked.
+        stock.refresh_from_db()
+        self.assertEqual(stock.organization_id, self.org.id)
+        self.assertIn(stock, ShortDomain.private_for(self.org.id))
+        purchase = PrivateDomainPurchase.objects.get(organization=self.org)
+        self.assertEqual(purchase.status, PrivateDomainPurchase.Status.FULFILLED)
+        self.assertEqual(purchase.domain_id, stock.id)
+        self.assertEqual(purchase.amount, 10)
+
+    def test_confirming_twice_assigns_exactly_one_domain(self):
+        """Idempotency is the money-safety property here too: a retried admin
+        click must not create a second purchase or hand over a second domain."""
+        stock, spare = _stock("one.cc"), _stock("two.cc")
+        p = btcpay.create_domain_request(self.org, self.org.owner, 10,
+                                         requested_domain=stock)
+        self.assertTrue(btcpay.confirm(p, admin_user=self.admin))
+        self.assertFalse(btcpay.confirm(p, admin_user=self.admin))  # no-op
+        self.assertEqual(PrivateDomainPurchase.objects.filter(organization=self.org).count(), 1)
+        self.assertEqual(ShortDomain.private_for(self.org.id).count(), 1)
+        spare.refresh_from_db()
+        self.assertIsNone(spare.organization_id)  # the spare was never touched
+
+    def test_rejecting_a_domain_payment_hands_over_nothing(self):
+        stock = _stock()
+        p = btcpay.create_domain_request(self.org, self.org.owner, 10,
+                                         requested_domain=stock)
+        self.assertTrue(btcpay.reject(p, admin_user=self.admin, reason="no coins"))
+        self.assertFalse(PrivateDomainPurchase.objects.filter(organization=self.org).exists())
+        stock.refresh_from_db()
+        self.assertIsNone(stock.organization_id)
+        # And a rejected request can never then be confirmed into a domain.
+        self.assertFalse(btcpay.confirm(p, admin_user=self.admin))
+
+    def test_an_ordered_host_with_no_stock_is_paid_and_queued(self):
+        """Ordering a name we do not hold is paid up front and left in the
+        paid-but-no-stock backlog — never silently substituted for another."""
+        p = btcpay.create_domain_request(self.org, self.org.owner, 10,
+                                         requested_host="go-acme.com")
+        self.assertTrue(btcpay.confirm(p, admin_user=self.admin))
+        purchase = PrivateDomainPurchase.objects.get(organization=self.org)
+        self.assertEqual(purchase.status, PrivateDomainPurchase.Status.PAID)
+        self.assertEqual(purchase.requested_host, "go-acme.com")
+        self.assertIsNone(purchase.domain_id)
+        self.assertEqual(ShortDomain.private_for(self.org.id).count(), 0)
+
+
+@override_settings(**ON)
+class DomainStartEndpointTest(TestCase):
+    """The customer endpoint's gate. The deep validation is shared with the
+    wallet endpoint; here we only prove the permission wiring is in place."""
+
+    def setUp(self):
+        self.org = create_workspace(_user("owner@dbtc.example"), "Acme")
+
+    def test_an_analyst_cannot_start_a_domain_payment(self):
+        analyst = _user("analyst@dbtc.example")
+        OrganizationMember.objects.create(organization=self.org, user=analyst, role=Role.ANALYST)
+        r = _client(analyst).post("/api/links/private-domain/btc/",
+                                  {"organization": self.org.id}, format="json")
+        self.assertEqual(r.status_code, 403)

@@ -411,6 +411,13 @@ export const linkApi = {
     domain?: number; renew_domain?: number; requested_host?: string;
   }) => http.post<{ paid: boolean; host: string; awaiting_stock: boolean; requested_host: string }>(
     "/links/private-domain/wallet/", { organization: orgId, ...opts }),
+  /** Start a direct Bitcoin payment for a private domain. Records intent and
+   *  returns the address + amount; an admin confirms receipt and the domain is
+   *  assigned then. Same three shapes as the wallet call. */
+  btcDomainStart: (orgId: number, opts: { domain?: number; renew_domain?: number; requested_host?: string }) =>
+    http.post<BtcPayment>("/links/private-domain/btc/", { organization: orgId, ...opts }),
+  btcDomainStatus: (orgId: number) =>
+    http.get<{ payment: BtcPayment | null }>(`/links/private-domain/btc/status/?organization=${orgId}`),
   remove: (id: number) => http.del(`/links/${id}/`),
   buyPrivateDomain: (orgId: number, renewDomain?: number, domain?: number) =>
     http.post<{ checkout_url?: string; activated?: boolean }>("/links/private-domain/checkout/",
@@ -755,8 +762,10 @@ export const billingApi = {
 
 export interface BtcPayment {
   id: number;
+  kind: "plan" | "private_domain";
   plan_slug: string;
   plan_name: string;
+  label: string;
   interval: BillingInterval;
   amount_usd: string;
   address: string;
