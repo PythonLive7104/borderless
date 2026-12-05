@@ -259,14 +259,15 @@ BACHS_PRODUCTS = {
 # until it exists in Bachs — checkout then refuses rather than handing one over
 # unpaid.
 PRIVATE_DOMAIN_PRICE = int(os.getenv("PRIVATE_DOMAIN_PRICE", "10"))
-# How long one payment buys. Monthly; it was briefly yearly in October 2026.
+# How long one payment buys: 365 days (yearly). It was monthly, then briefly
+# yearly in October 2026, and is yearly again.
 #
 # Settable so the term can change without a code deploy, and SERVED to the
 # dashboard rather than hard-coded there, so the half-dozen strings that
 # mention it follow automatically. Note the PRICE lives in the Bachs product,
 # not here — this figure is only what we display, so the two have to be changed
 # together or the button advertises one number while the invoice charges another.
-PRIVATE_DOMAIN_PERIOD_DAYS = int(os.getenv("PRIVATE_DOMAIN_PERIOD_DAYS", "30"))
+PRIVATE_DOMAIN_PERIOD_DAYS = int(os.getenv("PRIVATE_DOMAIN_PERIOD_DAYS", "365"))
 BACHS_PRODUCT_PRIVATE_DOMAIN = os.getenv("BACHS_PRODUCT_PRIVATE_DOMAIN", "")
 
 # Wallet top-ups: one "pay what you want" Bachs product, so the customer

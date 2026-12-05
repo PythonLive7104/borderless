@@ -1896,9 +1896,9 @@ class PrivateDomainTermTest(TestCase):
     button can never advertise a term the server doesn't honour.
     """
 
-    def test_it_defaults_to_a_month(self):
+    def test_it_defaults_to_a_year(self):
         from apps.links.purchases import period_days
-        self.assertEqual(period_days(), 30)
+        self.assertEqual(period_days(), 365)
 
     def test_a_setting_overrides_it(self):
         from django.test import override_settings
