@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
+from datetime import timedelta
 from django.db.models import Count
+from django.utils import timezone
 from rest_framework import views
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
@@ -200,3 +202,54 @@ class AdminEmailSendView(views.APIView):
 
         sent = send_broadcast(subject, body, unique)
         return Response({"ok": True, "sent": sent, "recipients": len(unique)})
+
+
+def _channel(user) -> str:
+    """Acquisition label without the campaign suffix, so rows group by channel."""
+    label = user.acquisition_source
+    parts = [p.strip() for p in label.split(" / ")]
+    return " / ".join(parts[:2]) if parts[0] != "referral" else " / ".join(parts[:2])
+
+
+class AdminFunnelView(views.APIView):
+    """Signup funnel by acquisition channel, for accounts created in the window.
+
+    signups -> website added -> traffic received -> paying. "Paying" means an
+    ACTIVE subscription; trialing and canceled accounts are not counted, so the
+    last column cannot be inflated by free trials.
+    """
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        try:
+            days = max(1, min(int(request.query_params.get("days", 30)), 365))
+        except ValueError:
+            days = 30
+        since = timezone.now() - timedelta(days=days)
+        users = list(User.objects.filter(date_joined__gte=since))
+        ids = [u.id for u in users]
+
+        # One query per stage, keyed by user, instead of a query per user.
+        member = OrganizationMember.objects.filter(user_id__in=ids).values_list("user_id", "organization_id")
+        orgs_of = {}
+        for uid, oid in member:
+            orgs_of.setdefault(uid, set()).add(oid)
+        all_orgs = {o for v in orgs_of.values() for o in v}
+        with_site = set(Website.objects.filter(organization_id__in=all_orgs).values_list("organization_id", flat=True))
+        with_traffic = set(Website.objects.filter(organization_id__in=all_orgs, last_event_at__isnull=False)
+                           .values_list("organization_id", flat=True))
+        paying = set(Subscription.objects.filter(organization_id__in=all_orgs, status="active")
+                     .values_list("organization_id", flat=True))
+
+        rows = {}
+        for u in users:
+            r = rows.setdefault(_channel(u), {"channel": _channel(u), "signups": 0,
+                                              "website_added": 0, "traffic_received": 0, "paying": 0})
+            o = orgs_of.get(u.id, set())
+            r["signups"] += 1
+            r["website_added"] += bool(o & with_site)
+            r["traffic_received"] += bool(o & with_traffic)
+            r["paying"] += bool(o & paying)
+        out = sorted(rows.values(), key=lambda r: -r["signups"])
+        total = {k: sum(r[k] for r in out) for k in ("signups", "website_added", "traffic_received", "paying")}
+        return Response({"days": days, "total": total, "channels": out})

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -2062,3 +2063,43 @@ class RefundToWalletTest(TestCase):
         self.assertIsNotNone(n)
         self.assertIn("go-acme.example", n.title)
         self.assertIn("returned to your wallet", n.message)
+
+
+class RestoreReleasedDomainsTest(TestCase):
+    """Released domains go back to the last workspace that bought them."""
+
+    def setUp(self):
+        self.org = _workspace("restore-owner@x.com")
+
+    def _released(self, host, sold=True):
+        d = ShortDomain.objects.create(host=host, is_shared=False, organization=None)
+        if sold:
+            PrivateDomainPurchase.objects.create(
+                organization=self.org, amount=15, domain=d,
+                status=PrivateDomainPurchase.Status.FULFILLED,
+                fulfilled_at=timezone.now())
+        return d
+
+    def test_dry_run_changes_nothing(self):
+        d = self._released("a.cc")
+        call_command("restore_released_domains", stdout=StringIO())
+        d.refresh_from_db()
+        self.assertIsNone(d.organization_id)
+
+    def test_apply_restores_for_365_days_and_skips_unsold_stock(self):
+        sold = self._released("a.cc")
+        unsold = self._released("b.cc", sold=False)
+        call_command("restore_released_domains", "--apply", "--quiet", stdout=StringIO())
+        sold.refresh_from_db(); unsold.refresh_from_db()
+        self.assertEqual(sold.organization_id, self.org.id)
+        self.assertFalse(sold.is_shared)
+        self.assertAlmostEqual((sold.private_until - timezone.now()).days, 365, delta=1)
+        self.assertIsNone(unsold.organization_id)
+
+    def test_second_run_is_a_no_op(self):
+        d = self._released("a.cc")
+        call_command("restore_released_domains", "--apply", "--quiet", stdout=StringIO())
+        d.refresh_from_db(); first = d.private_until
+        call_command("restore_released_domains", "--apply", "--quiet", stdout=StringIO())
+        d.refresh_from_db()
+        self.assertEqual(d.private_until, first)

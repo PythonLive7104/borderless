@@ -82,3 +82,33 @@ class AdminEmailTest(TestCase):
                          {"subject": "Hi", "body_html": "<p>x</p>", "mode": "custom", "emails": ""},
                          format="json")
         self.assertEqual(r2.status_code, 400)
+
+
+class AdminFunnelTest(TestCase):
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            username="boss2@trynobot.com", email="boss2@trynobot.com", password="x", is_staff=True)
+        self.c = APIClient()
+        self.c.force_authenticate(user=self.staff)
+
+    def test_non_staff_forbidden(self):
+        u = User.objects.create_user(username="a@x.com", email="a@x.com", password="x")
+        c = APIClient(); c.force_authenticate(user=u)
+        self.assertEqual(c.get("/api/admin/funnel/").status_code, 403)
+
+    def test_groups_signups_by_channel_without_campaign(self):
+        for i, attr in enumerate([
+            {"utm_source": "reddit", "utm_medium": "social", "utm_campaign": "a"},
+            {"utm_source": "reddit", "utm_medium": "social", "utm_campaign": "b"},
+            {"gclid": "x"},
+        ]):
+            User.objects.create_user(username=f"u{i}@x.com", email=f"u{i}@x.com", password="x", attribution=attr)
+        r = self.c.get("/api/admin/funnel/?days=7")
+        self.assertEqual(r.status_code, 200)
+        by = {c["channel"]: c for c in r.data["channels"]}
+        self.assertEqual(by["reddit / social"]["signups"], 2)
+        self.assertEqual(by["google / cpc"]["signups"], 1)
+        self.assertEqual(r.data["total"]["paying"], 0)
+
+    def test_bad_days_falls_back(self):
+        self.assertEqual(self.c.get("/api/admin/funnel/?days=abc").data["days"], 30)

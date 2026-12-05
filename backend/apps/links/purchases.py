@@ -132,7 +132,7 @@ def renew(purchase: PrivateDomainPurchase) -> ShortDomain | None:
         if p is None:
             return None
         # A renewal that already ran must not run again: the browser polls
-        # verify ten times, and each extra pass would silently add 30 free days.
+        # verify ten times, and each extra pass would silently add a free year.
         if p.status == PrivateDomainPurchase.Status.FULFILLED:
             _mirror(purchase, p)
             return p.domain
