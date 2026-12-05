@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../ui/Button";
 import { useDialog } from "../../context/DialogContext";
-import { referralApi, type Subscription } from "../../lib/api";
+import { billingApi, referralApi, type Subscription } from "../../lib/api";
 import { priceFor } from "../../lib/billing";
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -65,6 +65,17 @@ export default function WalletCard({ orgId, canManage, balanceCents, onBalance, 
     }
   }
 
+  const [autoBusy, setAutoBusy] = useState(false);
+  async function toggleAuto() {
+    setAutoBusy(true); setErr("");
+    try {
+      await billingApi.setAutoRenew(orgId, !sub.auto_renew);
+      onRenewed();   // reload the subscription so the switch reflects the server
+    } catch (e: any) {
+      setErr(e?.data?.detail || "Could not change auto-renew.");
+    } finally { setAutoBusy(false); }
+  }
+
   const renewCost = priceFor(sub.plan, sub.interval) * 100;
   const canRenew = onPaidPlan && canManage && renewCost > 0;
   const covers = balanceCents >= renewCost;
@@ -116,6 +127,21 @@ export default function WalletCard({ orgId, canManage, balanceCents, onBalance, 
             {renewing ? "Renewing…" : "Renew from wallet"}
           </Button>
         </div>
+      )}
+
+      {canRenew && (
+        <label className="mt-3 flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-bg-soft px-4 py-3">
+          <span className="text-sm">
+            <b>Auto-renew from wallet</b>
+            <span className="mt-0.5 block text-xs text-fg-dim">
+              Renews {sub.plan.name} about a day before it ends, but only if your balance covers the
+              whole {sub.interval} price. Never charges a card. Switch it off any time.
+            </span>
+          </span>
+          <input type="checkbox" role="switch" className="h-5 w-5 accent-brand"
+            checked={!!sub.auto_renew} disabled={autoBusy} onChange={toggleAuto}
+            aria-label="Auto-renew from wallet" />
+        </label>
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-bg-soft px-4 py-3">

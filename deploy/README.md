@@ -106,6 +106,7 @@ Celery was removed to save RAM, so these run from host cron:
 0 * * * *   docker compose -f docker-compose.prod.yml exec -T backend python manage.py sync_ja3
 5 * * * *   docker compose -f docker-compose.prod.yml exec -T backend python manage.py sync_ja4
 15 * * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py rescan_links
+20 * * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py process_renewals
 30 * * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py enforce_access
 */10 * * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py reconcile_payments
 45 4 * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py enforce_private_domains
@@ -167,3 +168,11 @@ customer domain is visited, but only for hostnames the backend approves via
 
 The `/api/v1/tls-allowed` gate is the safety valve: we never fetch a certificate
 for a domain we don't recognise as a verified customer domain.
+
+`process_renewals` runs just before `enforce_access` so a workspace whose wallet
+covers a renewal is renewed first and is never locked or emailed. It does two
+things: renews opted-in subscriptions and private domains from the owner's wallet
+(never a card), then sends the branded "your plan has expired" email once per
+expiry. On first deploy run `process_renewals --dry-run` to see which workspaces
+would be emailed, because the first real run notifies everyone who expired in the
+last 7 days (`--max-age-days` changes that window).

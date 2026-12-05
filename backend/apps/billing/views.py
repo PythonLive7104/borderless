@@ -285,6 +285,27 @@ def settle_pending_checkout(sub) -> bool:
     return True
 
 
+class AutoRenewView(views.APIView):
+    """POST {organization, enabled} - switch wallet auto-renew on or off.
+
+    Opt-in and reversible. Turning it on is the customer's explicit instruction
+    to spend their wallet balance on the next period; it never touches a card.
+    """
+
+    def post(self, request):
+        org_id = request.data.get("organization")
+        m = _membership(request.user, org_id)
+        if not m or not m.can_manage:
+            return Response({"detail": "Only Owners and Admins can change auto-renew."}, status=403)
+        enabled = request.data.get("enabled")
+        if not isinstance(enabled, bool):
+            return Response({"detail": "enabled must be true or false."}, status=400)
+        sub = _get_subscription(org_id)
+        sub.auto_renew = enabled
+        sub.save(update_fields=["auto_renew"])
+        return Response(SubscriptionSerializer(sub).data)
+
+
 class RedeemCreditView(views.APIView):
     """POST {organization, plan, interval} — buy a period with referral credit.
 

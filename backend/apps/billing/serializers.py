@@ -20,7 +20,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subscription
         fields = ["id", "plan", "status", "interval", "period_start", "period_end",
-                  "trial_end", "access", "created_at"]
+                  "trial_end", "access", "created_at", "auto_renew"]
 
     def get_period_end(self, obj):
         return obj.current_period()[1]

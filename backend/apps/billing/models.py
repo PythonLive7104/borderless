@@ -151,6 +151,15 @@ class Subscription(models.Model):
     trial_end = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    # Opt-in, off by default. When on, the workspace owner's WALLET (never a
+    # card) pays for the next period shortly before access runs out, if the
+    # balance covers it in full. Left off, nothing ever renews by itself.
+    auto_renew = models.BooleanField(default=False)
+    # The access deadline we last emailed an "expired" notice for. Keyed on the
+    # deadline rather than a flag so renewing and later lapsing again sends a
+    # fresh notice, while the hourly job can never send the same one twice.
+    expiry_notice_for = models.DateTimeField(null=True, blank=True)
+
     # Bachs checkout session id for the most recent upgrade attempt.
     bachs_session_id = models.CharField(max_length=120, blank=True, default="")
     # Plan the user is paying for right now (set at checkout, applied on the

@@ -119,4 +119,4 @@ class ShortDomainSerializer(serializers.ModelSerializer):
     class Meta:
         model = ShortDomain
         fields = ["id", "host", "base", "is_default", "is_shared", "private_until",
-                  "private_grace_ends"]
+                  "private_grace_ends", "auto_renew"]

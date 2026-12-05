@@ -179,7 +179,7 @@ const PRICING_JSONLD = graph(
 
 export default function Pricing() {
   const cta = useCta();
-  useSeo("Pricing", "10,000 ad clicks and 10 sites protected from $69/month, or $690/year. Weekly, monthly or yearly — nothing auto-renews. Start free, no credit card.");
+  useSeo("Pricing", "10,000 ad clicks and 10 sites protected from $69/month, or $690/year. Weekly, monthly or yearly — no card is ever charged automatically. Start free, no credit card.");
   // Highest-intent step before signup, and the audience worth remarketing to.
   useEffect(() => { trackPricingView(); }, []);
   const [interval, setInterval] = useState<BillingInterval>("monthly");

@@ -606,6 +606,30 @@ class PrivateDomainWalletView(views.APIView):
         }, status=201)
 
 
+class PrivateDomainAutoRenewView(views.APIView):
+    """POST {organization, domain, enabled} - renew this private domain from the
+    wallet a few days before it lapses. Opt-in, per domain, reversible."""
+    permission_classes = [IsAuthenticated, HasWorkspaceAccess]
+
+    def post(self, request):
+        from apps.organizations.models import OrganizationMember
+        from .models import ShortDomain
+
+        org_id = request.data.get("organization")
+        m = OrganizationMember.objects.filter(organization_id=org_id, user=request.user).first()
+        if not m or not m.can_manage:
+            return Response({"detail": "Only Owners and Admins can change auto-renew."}, status=403)
+        enabled = request.data.get("enabled")
+        if not isinstance(enabled, bool):
+            return Response({"detail": "enabled must be true or false."}, status=400)
+        d = ShortDomain.private_for(org_id).filter(pk=request.data.get("domain")).first()
+        if not d:
+            return Response({"detail": "That isn't one of your private domains."}, status=400)
+        d.auto_renew = enabled
+        d.save(update_fields=["auto_renew"])
+        return Response({"domain": d.pk, "auto_renew": d.auto_renew})
+
+
 class PrivateDomainBtcView(views.APIView):
     """POST {organization, domain?|renew_domain?|requested_host?} - start a direct
     Bitcoin payment for a private domain.

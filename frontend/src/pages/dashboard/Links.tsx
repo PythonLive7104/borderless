@@ -151,6 +151,15 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
     } finally { setBusy(false); }
   }
 
+  async function toggleAuto(domainId: number, enabled: boolean) {
+    try {
+      await linkApi.setDomainAutoRenew(orgId, domainId, enabled);
+      onChanged();
+    } catch (e: any) {
+      setMsg(e?.data?.detail || "Could not change auto-renew.");
+    }
+  }
+
   async function start(renewId?: number, domainId?: number) {
     setBusy(true); setMsg("");
     try {
@@ -272,7 +281,13 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
                       // Still offered, because renewing early stacks onto the time
                       // already left rather than wasting it — but as a quiet link,
                       // not a button competing for attention a year ahead of time.
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-fg-dim"
+                          title="Renew from your wallet a few days before it ends, if the balance covers it">
+                          <input type="checkbox" className="accent-brand" checked={!!d.auto_renew}
+                            onChange={() => toggleAuto(d.id, !d.auto_renew)} />
+                          Auto-renew
+                        </label>
                         <button type="button" onClick={() => buy(d.id)} disabled={busy}
                           className="text-xs font-semibold text-fg-dim hover:text-brand hover:underline">
                           {busy ? "…" : "Renew early"}

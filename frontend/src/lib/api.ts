@@ -358,6 +358,8 @@ export interface ShortDomain {
   /** When the links stop resolving — later than private_until, because a
    *  lapsed domain keeps serving through a grace period. */
   private_grace_ends?: string | null;
+  /** Renews from the owner's wallet a few days before it lapses. Opt-in. */
+  auto_renew?: boolean;
 }
 export interface PrivateDomains {
   owned: ShortDomain[];
@@ -408,6 +410,9 @@ export const linkApi = {
   /** Buy, renew or ORDER a private domain from the wallet balance.
    *  `requested_host` orders a name we do not stock yet — paid up front, which
    *  is the whole point: requests used to be an email and people walked. */
+  setDomainAutoRenew: (orgId: number, domain: number, enabled: boolean) =>
+    http.post<{ domain: number; auto_renew: boolean }>(
+      "/links/private-domain/auto-renew/", { organization: orgId, domain, enabled }),
   privateDomainFromWallet: (orgId: number, opts: {
     domain?: number; renew_domain?: number; requested_host?: string;
   }) => http.post<{ paid: boolean; host: string; awaiting_stock: boolean; requested_host: string }>(
@@ -698,7 +703,7 @@ export interface AccessState {
   trial_end: string | null;
   days_left: number | null;
 }
-export interface Subscription { id: number; plan: Plan; status: "trialing" | "active" | "canceled"; interval: BillingInterval; period_start: string; period_end: string; trial_end: string | null; access: AccessState; created_at: string; }
+export interface Subscription { id: number; plan: Plan; status: "trialing" | "active" | "canceled"; interval: BillingInterval; period_start: string; period_end: string; trial_end: string | null; access: AccessState; created_at: string; auto_renew?: boolean; }
 export type UsageLevel = "ok" | "notice" | "warning" | "critical";
 export interface Usage {
   period: { start: string; end: string };
@@ -754,6 +759,9 @@ export const billingApi = {
   verifyCheckout: (orgId: number) =>
     http.post<{ activated: boolean } & Subscription>("/billing/checkout/verify/", { organization: orgId }),
   cancel: (orgId: number) => http.post<Subscription>("/billing/subscription/cancel/", { organization: orgId }),
+  /** Opt in or out of renewing from the wallet. Never touches a card. */
+  setAutoRenew: (orgId: number, enabled: boolean) =>
+    http.post<Subscription>("/billing/auto-renew/", { organization: orgId, enabled }),
   usage: (orgId: number) => http.get<Usage>(`/billing/usage/?organization=${orgId}`),
   btcStart: (orgId: number, plan: string, interval: BillingInterval = "weekly") =>
     http.post<BtcPayment>("/billing/btc/start/", { organization: orgId, plan, interval }),

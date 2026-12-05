@@ -65,6 +65,9 @@ class ShortDomain(models.Model):
     verified_at = models.DateTimeField(null=True, blank=True,
                                        help_text="Our own domains are verified on creation.")
     sort = models.IntegerField(default=0)
+    # Opt-in: renew this private domain from the owner's wallet a few days before
+    # it lapses, if the balance covers a full term. Off by default.
+    auto_renew = models.BooleanField(default=False)
 
     # Domain health. A short domain can stop working for reasons that have
     # nothing to do with our code: a registrar suspends it after an abuse

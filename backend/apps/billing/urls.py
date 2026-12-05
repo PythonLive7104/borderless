@@ -1,7 +1,7 @@
 from django.urls import path
 from .views import (PaymentMethodsView, PlanListView, SubscriptionView, ChangePlanView, CancelView,
                     UsageView, CheckoutView, VerifyCheckoutView, BachsWebhookView,
-                    RedeemCreditView)
+                    RedeemCreditView, AutoRenewView)
 from .btc_views import BtcInfoView, BtcStartView, BtcStatusView
 from .views import PromoInfoView
 
@@ -19,5 +19,6 @@ urlpatterns = [
     path("checkout/", CheckoutView.as_view(), name="checkout"),
     path("checkout/verify/", VerifyCheckoutView.as_view(), name="checkout-verify"),
     path("redeem/", RedeemCreditView.as_view(), name="redeem-credit"),
+    path("auto-renew/", AutoRenewView.as_view(), name="auto-renew"),
     path("webhooks/bachs/", BachsWebhookView.as_view(), name="bachs-webhook"),
 ]
