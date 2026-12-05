@@ -35,7 +35,7 @@ export const NAV_LINKS = [
   { label: "Analytics", to: "/analytics" },
   { label: "Compare", to: "/compare" },
   { label: "Pricing", to: "/pricing" },
-  { label: "Free check", to: "/bot-check" },
+  { label: "Free tools", to: "/tools" },
   { label: "Docs", to: "/docs" },
 ];
 
@@ -55,6 +55,9 @@ export const FOOTER_COLS = [
     title: "Learn",
     links: [
       { label: "Free bot check", to: "/bot-check" },
+      { label: "Free tools", to: "/tools" },
+      { label: "Ad budget calculator", to: "/tools/ad-budget-leakage-calculator" },
+      { label: "Click fraud risk checker", to: "/tools/click-fraud-risk-checker" },
       { label: "Blog", to: "/blog" },
       { label: "Compare alternatives", to: "/compare" },
       { label: "vs ClickCease", to: "/compare/clickcease" },

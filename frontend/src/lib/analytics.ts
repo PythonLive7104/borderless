@@ -163,3 +163,19 @@ export function trackPricingView() {
   if (!GA_ID && !GADS_ID) return;
   window.gtag("event", "view_pricing");
 }
+
+/** A free tool was used to completion. `tool` is the slug, so the funnel
+ *  tool → signup can be broken down per tool. No inputs are sent: the numbers
+ *  a visitor types into a calculator are theirs. */
+export function trackToolUse(tool: string, result?: string) {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (!GA_ID && !GADS_ID) return;
+  window.gtag("event", "free_tool_used", { tool, result: result || "" });
+}
+
+/** Click on a call to action inside a free tool. */
+export function trackToolCta(tool: string, target: string) {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  if (!GA_ID && !GADS_ID) return;
+  window.gtag("event", "free_tool_cta", { tool, target });
+}
