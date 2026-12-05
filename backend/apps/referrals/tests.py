@@ -329,3 +329,61 @@ class CompleteTopupTest(TestCase):
         self.topup.refresh_from_db()
         self.assertIsNone(complete_topup(self.topup, payload))
         self.assertEqual(wallet_for(self.u).balance_cents, 4000)
+
+
+class TopupProductChoiceTest(TestCase):
+    """Fixed-amount top-ups: the button picks a Bachs product; only Bachs'
+    confirmed payment ever moves a balance."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.u = make_user("pick@example.com")
+        self.c = APIClient()
+        self.c.force_authenticate(user=self.u)
+
+    def _post(self, body, products, single=""):
+        from django.test import override_settings
+        with override_settings(BACHS_WALLET_TOPUP_PRODUCTS=products,
+                               BACHS_PRODUCT_WALLET_TOPUP=single), \
+             patch("apps.billing.bachs.is_enabled", return_value=True), \
+             patch("apps.billing.bachs.create_checkout_session",
+                   return_value=({"checkout_url": "https://pay.example/x", "id": "sess_1"}, None)) as m:
+            r = self.c.post("/api/referrals/topup/", body, format="json")
+        return r, m
+
+    def test_the_chosen_amount_selects_its_product(self):
+        r, m = self._post({"amount": 25}, {10: "prod_10", 25: "prod_25"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(m.call_args.kwargs["product_id"], "prod_25")
+
+    def test_an_amount_we_do_not_sell_is_refused(self):
+        r, m = self._post({"amount": 999}, {10: "prod_10"})
+        self.assertEqual(r.status_code, 400)
+        m.assert_not_called()
+
+    def test_amount_is_required_when_amounts_are_configured(self):
+        r, m = self._post({}, {10: "prod_10"}, single="prod_any")
+        self.assertEqual(r.status_code, 400)
+        m.assert_not_called()
+
+    def test_single_product_still_works_without_an_amount(self):
+        r, m = self._post({}, {}, single="prod_single")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(m.call_args.kwargs["product_id"], "prod_single")
+
+    def test_options_endpoint_lists_amounts_sorted(self):
+        from django.test import override_settings
+        with override_settings(BACHS_WALLET_TOPUP_PRODUCTS={50: "c", 10: "a", 25: "b"},
+                               BACHS_PRODUCT_WALLET_TOPUP=""):
+            r = self.c.get("/api/referrals/topup/options/")
+        self.assertEqual(r.data, {"amounts": [10, 25, 50], "available": True})
+
+    def test_nothing_configured_means_unavailable(self):
+        from django.test import override_settings
+        with override_settings(BACHS_WALLET_TOPUP_PRODUCTS={}, BACHS_PRODUCT_WALLET_TOPUP=""):
+            r = self.c.get("/api/referrals/topup/options/")
+        self.assertEqual(r.data, {"amounts": [], "available": False})
+
+    def test_settings_parser_ignores_malformed_entries(self):
+        from config.settings import _topup_amounts
+        self.assertEqual(_topup_amounts("10=a, 25 = b ,x=c,0=d,30=,=e"), {10: "a", 25: "b"})

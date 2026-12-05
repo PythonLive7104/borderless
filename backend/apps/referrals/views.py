@@ -56,7 +56,18 @@ class WalletTopupView(views.APIView):
         from apps.billing import bachs
         from .models import WalletTopup
 
+        amounts = getattr(settings, "BACHS_WALLET_TOPUP_PRODUCTS", {}) or {}
         product_id = getattr(settings, "BACHS_PRODUCT_WALLET_TOPUP", "")
+        if amounts:
+            # Fixed amounts: the customer must pick one we actually sell. The
+            # number is only used to choose a product, never to credit anything.
+            try:
+                chosen = int(request.data.get("amount"))
+            except (TypeError, ValueError):
+                chosen = None
+            if chosen not in amounts:
+                return Response({"detail": "Choose one of the available amounts."}, status=400)
+            product_id = amounts[chosen]
         if not bachs.is_enabled() or not product_id:
             import logging
             logging.getLogger("referrals").error(
@@ -97,6 +108,21 @@ class WalletTopupView(views.APIView):
         if not url:
             return Response({"detail": "Bachs did not return a checkout URL."}, status=502)
         return Response({"checkout_url": url})
+
+
+class WalletTopupOptionsView(views.APIView):
+    """GET - which fixed amounts can be topped up, if any.
+
+    An empty list with `available` true means one product whose amount is
+    confirmed on the Bachs page (the older pay-what-you-want setup).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.conf import settings
+        amounts = sorted((getattr(settings, "BACHS_WALLET_TOPUP_PRODUCTS", {}) or {}).keys())
+        single = bool(getattr(settings, "BACHS_PRODUCT_WALLET_TOPUP", ""))
+        return Response({"amounts": amounts, "available": bool(amounts or single)})
 
 
 class WalletTopupVerifyView(views.APIView):

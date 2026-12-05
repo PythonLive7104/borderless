@@ -270,11 +270,30 @@ PRIVATE_DOMAIN_PRICE = int(os.getenv("PRIVATE_DOMAIN_PRICE", "10"))
 PRIVATE_DOMAIN_PERIOD_DAYS = int(os.getenv("PRIVATE_DOMAIN_PERIOD_DAYS", "365"))
 BACHS_PRODUCT_PRIVATE_DOMAIN = os.getenv("BACHS_PRODUCT_PRIVATE_DOMAIN", "")
 
-# Wallet top-ups: one "pay what you want" Bachs product, so the customer
-# chooses the amount at checkout and we credit whatever Bachs says they
-# actually paid. Blank disables top-ups rather than offering a button that
-# takes money nothing can credit.
-BACHS_PRODUCT_WALLET_TOPUP = os.getenv("BACHS_WALLET_ID", "")
+# Wallet top-ups. We always credit whatever Bachs says was actually paid, never
+# a number from the browser. Blank disables top-ups rather than offering a
+# button that takes money nothing can credit.
+#
+#   BACHS_WALLET_TOPUPS         fixed amounts, one Bachs product each, as
+#                               "10=prod_aaa,25=prod_bbb,50=prod_ccc". The
+#                               customer picks a button; no free-form box.
+#   BACHS_PRODUCT_WALLET_TOPUP  a single product (fixed or pay-what-you-want),
+#                               used when no amounts are configured above.
+#                               BACHS_WALLET_ID is the older name for it and
+#                               still works as a fallback.
+def _topup_amounts(raw):
+    out = {}
+    for part in (raw or "").split(","):
+        amount, _, product = part.partition("=")
+        amount, product = amount.strip(), product.strip()
+        if amount.isdigit() and int(amount) > 0 and product:
+            out[int(amount)] = product
+    return out
+
+
+BACHS_WALLET_TOPUP_PRODUCTS = _topup_amounts(os.getenv("BACHS_WALLET_TOPUPS", ""))
+BACHS_PRODUCT_WALLET_TOPUP = (os.getenv("BACHS_PRODUCT_WALLET_TOPUP")
+                              or os.getenv("BACHS_WALLET_ID", ""))
 
 BACHS_PRODUCTS_YEARLY = {
     "basic": os.getenv("BACHS_PRODUCT_BASIC_YEARLY", ""),

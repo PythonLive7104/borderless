@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { referralApi, type CreditEntryRow, type ReferralSummary } from "../../lib/api";
 import PageNote from "../../components/dashboard/PageNote";
 import Button from "../../components/ui/Button";
+import AddFunds from "../../components/dashboard/AddFunds";
 import { useDialog } from "../../context/DialogContext";
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -22,7 +23,6 @@ export default function Referrals() {
   const [showLedger, setShowLedger] = useState(false);
   const [copied, setCopied] = useState("");
   const [err, setErr] = useState("");
-  const [topping, setTopping] = useState(false);
   const { notify } = useDialog();
 
   useEffect(() => {
@@ -60,17 +60,6 @@ export default function Referrals() {
     }, 2000);
     return () => clearInterval(iv);
   }, []);
-
-  async function topUp() {
-    setTopping(true);
-    try {
-      const r = await referralApi.topup();
-      window.location.href = r.checkout_url;
-    } catch (e: any) {
-      notify(e?.data?.detail || "Could not start the top-up.", "danger");
-      setTopping(false);
-    }
-  }
 
   if (err) return <div className="card shadow-soft p-6 text-sm text-red-600">{err}</div>;
   if (!data) return <div className="card shadow-soft p-6 text-sm text-fg-muted">Loading…</div>;
@@ -136,9 +125,7 @@ export default function Referrals() {
               money the customer puts in sits beside what they earned, and both
               spend the same way — on a plan, or on a private domain. */}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button onClick={topUp} disabled={topping}>
-              {topping ? "Opening…" : "Add funds"}
-            </Button>
+            <AddFunds returnTo="/dashboard/referrals" />
             {data.balance_cents > 0 && (
               <Link to="/dashboard/billing"
                 className="text-sm font-semibold text-brand hover:underline">
@@ -147,8 +134,8 @@ export default function Referrals() {
             )}
           </div>
           <p className="mt-2 text-xs leading-relaxed text-fg-dim">
-            Top up any amount from $10. Your balance pays for plans, renewals and
-            private domains — including ones you ask us to register for you.
+            Your balance pays for plans, renewals and private domains, including
+            ones you ask us to register for you.
           </p>
         </div>
 

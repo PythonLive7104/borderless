@@ -183,9 +183,13 @@ export const referralApi = {
   /** Start a top-up. The AMOUNT is chosen on Bachs's own checkout page, because
    *  the product is "pay what you want" — we never assume a figure, and only
    *  the one Bachs confirms reaches the balance. */
-  topup: (orgId?: number, returnTo?: string) =>
+  topup: (orgId?: number, returnTo?: string, amount?: number) =>
     http.post<{ checkout_url: string }>("/referrals/topup/",
-      { organization: orgId ?? null, return_to: returnTo ?? null }),
+      { organization: orgId ?? null, return_to: returnTo ?? null, amount: amount ?? null }),
+  /** Fixed top-up amounts on offer, if any. Empty with available=true means a
+   *  single product whose amount is confirmed at checkout. */
+  topupOptions: () =>
+    http.get<{ amounts: number[]; available: boolean }>("/referrals/topup/options/"),
   /** Settle on return from checkout. The webhook cannot be the only path: one
    *  that never arrives would mean money taken and no balance. */
   topupVerify: () =>

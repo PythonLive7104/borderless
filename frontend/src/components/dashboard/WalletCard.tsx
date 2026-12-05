@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../ui/Button";
+import AddFunds from "./AddFunds";
 import { useDialog } from "../../context/DialogContext";
 import { billingApi, referralApi, type Subscription } from "../../lib/api";
 import { priceFor } from "../../lib/billing";
@@ -30,7 +31,6 @@ export default function WalletCard({ orgId, canManage, balanceCents, onBalance, 
   onRenewed: () => void;
 }) {
   const { notify } = useDialog();
-  const [topping, setTopping] = useState(false);
   const [renewing, setRenewing] = useState(false);
   const [err, setErr] = useState("");
 
@@ -53,17 +53,6 @@ export default function WalletCard({ orgId, canManage, balanceCents, onBalance, 
     return () => clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  async function addFunds() {
-    setTopping(true); setErr("");
-    try {
-      const r = await referralApi.topup(orgId, "/dashboard/billing");
-      window.location.href = r.checkout_url;
-    } catch (e: any) {
-      setErr(e?.data?.detail || "Could not start the top-up.");
-      setTopping(false);
-    }
-  }
 
   const [autoBusy, setAutoBusy] = useState(false);
   async function toggleAuto() {
@@ -106,10 +95,7 @@ export default function WalletCard({ orgId, canManage, balanceCents, onBalance, 
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <Button size="lg" onClick={addFunds} disabled={topping}>
-            {topping ? "Opening…" : "Add funds"}
-          </Button>
-          <span className="text-xs text-fg-dim">From $10. Choose the amount at checkout.</span>
+          <AddFunds orgId={orgId} returnTo="/dashboard/billing" size="lg" />
         </div>
       </div>
 
