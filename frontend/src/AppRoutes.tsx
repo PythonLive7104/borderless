@@ -63,6 +63,7 @@ const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminOrgs = lazy(() => import("./pages/admin/AdminOrgs"));
 const AdminSubscriptions = lazy(() => import("./pages/admin/AdminSubscriptions"));
+const AdminFunnel = lazy(() => import("./pages/admin/AdminFunnel"));
 const AdminFraudAlerts = lazy(() => import("./pages/admin/AdminFraudAlerts"));
 const AdminEmail = lazy(() => import("./pages/admin/AdminEmail"));
 const AdminTestimonials = lazy(() => import("./pages/admin/AdminTestimonials"));
@@ -139,6 +140,7 @@ export default function AppRoutes() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="organizations" element={<AdminOrgs />} />
           <Route path="subscriptions" element={<AdminSubscriptions />} />
+          <Route path="funnel" element={<AdminFunnel />} />
           <Route path="fraud-alerts" element={<AdminFraudAlerts />} />
           <Route path="email" element={<AdminEmail />} />
           <Route path="testimonials" element={<AdminTestimonials />} />

@@ -793,7 +793,14 @@ export interface AdminFraudAlert {
   id: number; organization: string; website: string; visitor: string; ip: string; country: string;
   classification: string; risk_score: number | null; action: string; signals: string[]; created_at: string;
 }
+export interface AdminFunnel {
+  days: number;
+  total: { signups: number; website_added: number; traffic_received: number; paying: number };
+  channels: { channel: string; signups: number; website_added: number; traffic_received: number; paying: number }[];
+}
+
 export const adminApi = {
+  funnel: (days = 30) => http.get<AdminFunnel>(`/admin/funnel/?days=${days}`),
   overview: () => http.get<AdminOverview>("/admin/overview/"),
   users: () => http.get<AdminUser[]>("/admin/users/"),
   organizations: () => http.get<AdminOrg[]>("/admin/organizations/"),
