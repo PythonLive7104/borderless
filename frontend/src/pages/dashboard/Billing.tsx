@@ -13,6 +13,7 @@ import { INTERVAL_DAYS, INTERVAL_MONTHS, INTERVAL_NOUN, capFor, priceFor, saving
 import { referralApi } from "../../lib/api";
 import { feeNote, methodPhrase, usePaymentMethods } from "../../lib/usePaymentMethods";
 import BtcPayPanel from "../../components/dashboard/BtcPayPanel";
+import WalletCard from "../../components/dashboard/WalletCard";
 
 const statusTone: Record<string, string> = {
   trialing: "bg-brand/10 text-brand", active: "bg-success/10 text-emerald-700", canceled: "bg-danger/10 text-red-600",
@@ -240,6 +241,12 @@ export default function Billing() {
         {canManage && sub.status !== "canceled" && <Button variant="outline" onClick={() => setCancelOpen(true)}>Cancel subscription</Button>}
       </div>
 
+      {/* Wallet: add funds, renew, and the way into private domains. Sits above
+          the pricing table so it is the first thing a returning customer sees. */}
+      <WalletCard orgId={current!.id} canManage={canManage} balanceCents={creditCents}
+        onBalance={setCreditCents} sub={sub} onPaidPlan={onPaidPlan}
+        onRenewed={async () => setSub(await billingApi.subscription(current!.id))} />
+
       {/* pricing tiers */}
       <div className="mt-8 flex justify-center">
         <IntervalToggle value={interval} onChange={setBillingInterval} savings={savingBadges(plans)} />
@@ -374,10 +381,10 @@ export default function Billing() {
             {creditCents >= priceOf(target) * 100 && (
               <div className="rounded-lg border border-success/30 bg-success/5 px-3 py-2.5 text-sm">
                 <b className="text-emerald-700">
-                  You have ${(creditCents / 100).toFixed(2)} in referral credit.
+                  You have ${(creditCents / 100).toFixed(2)} in your wallet.
                 </b>
                 <div className="mt-0.5 text-xs text-fg-muted">
-                  Enough to cover this {noun} in full — no payment needed.
+                  Enough to cover this {noun} in full — pay from your wallet, no checkout needed.
                 </div>
               </div>
             )}
@@ -385,7 +392,7 @@ export default function Billing() {
             <div className="flex flex-col gap-2">
               {creditCents >= priceOf(target) * 100 && (
                 <Button className="w-full" onClick={doRedeem} disabled={busy}>
-                  {busy ? "Applying…" : `Use $${priceOf(target).toLocaleString()} of credit`}
+                  {busy ? "Applying…" : `Pay $${priceOf(target).toLocaleString()} from wallet`}
                 </Button>
               )}
               <div className="flex gap-2">

@@ -9,7 +9,7 @@ import logging
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import REWARD_CENTS, CreditEntry, Referral, Wallet, WalletTopup, wallet_for
+from .models import REFERRAL_PERCENT, CreditEntry, Referral, Wallet, WalletTopup, wallet_for
 
 log = logging.getLogger("referrals")
 
@@ -50,18 +50,27 @@ def attach_referral(referred_user, code: str) -> Referral | None:
         return None
 
 
+def commission_cents(amount_cents: int) -> int:
+    """The referrer's share of a payment. Rounded down: never pay more than 10%."""
+    return max(0, int(amount_cents) * REFERRAL_PERCENT // 100)
+
+
 @transaction.atomic
-def award_for_payment(payer, source_ref: str, note: str = "") -> CreditEntry | None:
-    """Credit whoever referred `payer`, once per payment.
+def award_for_payment(payer, source_ref: str, note: str = "",
+                      amount_cents: int = 0) -> CreditEntry | None:
+    """Credit whoever referred `payer` with 10% of `amount_cents`, once per payment.
 
     `source_ref` identifies the payment (the Bachs session id). It is unique on
     CreditEntry, so the two paths that can activate a subscription — the webhook
     and our settle-on-return poll — cannot both pay out. Whichever arrives
     second hits the constraint and returns None.
 
-    Returns the entry, or None when there is nothing to pay (no referrer, or
-    already paid for this payment).
+    Returns the entry, or None when there is nothing to pay (no referrer, no
+    amount, or already paid for this payment).
     """
+    reward = commission_cents(amount_cents)
+    if reward <= 0:
+        return None
     referral = (Referral.objects
                 .select_related("referrer")
                 .filter(referred=payer)
@@ -76,7 +85,7 @@ def award_for_payment(payer, source_ref: str, note: str = "") -> CreditEntry | N
     try:
         entry = CreditEntry.objects.create(
             wallet=wallet,
-            amount_cents=REWARD_CENTS,
+            amount_cents=reward,
             kind=CreditEntry.Kind.EARNED,
             referral=referral,
             source_ref=source_ref or None,
@@ -87,8 +96,8 @@ def award_for_payment(payer, source_ref: str, note: str = "") -> CreditEntry | N
         log.info("referral: duplicate payout suppressed for %r", source_ref)
         return None
 
-    wallet.balance_cents += REWARD_CENTS
-    wallet.earned_cents += REWARD_CENTS
+    wallet.balance_cents += reward
+    wallet.earned_cents += reward
     wallet.save(update_fields=["balance_cents", "earned_cents"])
 
     referral.reward_count += 1
@@ -97,7 +106,7 @@ def award_for_payment(payer, source_ref: str, note: str = "") -> CreditEntry | N
     referral.save(update_fields=["reward_count", "first_reward_at"])
 
     log.info("referral: credited user=%s %d cents for payment by user=%s",
-             referral.referrer_id, REWARD_CENTS, payer.id)
+             referral.referrer_id, reward, payer.id)
     return entry
 
 
@@ -224,6 +233,15 @@ def complete_topup(topup: WalletTopup, session_data) -> CreditEntry | None:
     topup.credited_at = timezone.now()
     topup.save(update_fields=["amount_cents", "status", "credited_at"])
     log.info("wallet: topup credited user=%s %d cents", topup.user_id, cents)
+    # The referrer earns on money coming IN. Without this, depositing and then
+    # paying from the wallet would bypass the referral programme entirely,
+    # because spending credit (rightly) earns nothing. Isolated: a payout
+    # problem must never undo a top-up the customer has already paid for.
+    try:
+        award_for_payment(topup.user, source_ref=f"bachs:{ref}", note="Wallet top-up",
+                          amount_cents=cents)
+    except Exception:  # pragma: no cover - defensive
+        log.exception("referral payout failed for topup %s", topup.id)
     return entry
 
 
@@ -284,7 +302,7 @@ def summary(user) -> dict:
         "code": wallet.code,
         "balance_cents": wallet.balance_cents,
         "earned_cents": wallet.earned_cents,
-        "reward_cents": REWARD_CENTS,
+        "reward_percent": REFERRAL_PERCENT,
         "referred_count": Referral.objects.filter(referrer=user).count(),
         "paying_count": Referral.objects.filter(
             referrer=user, first_reward_at__isnull=False).count(),

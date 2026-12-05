@@ -7,7 +7,7 @@ import RequestDomain, { SOURCING_HOURS } from "../../components/dashboard/Reques
 import BtcAddress from "../../components/dashboard/BtcAddress";
 import { usePaymentMethods } from "../../lib/usePaymentMethods";
 import { useWorkspace } from "../../context/WorkspaceContext";
-import { linkApi, websiteApi, billingApi, type BtcPayment, type ChallengeStyle, type PrivateDomains, type ShortDomain, type ShortLink, type BotAction, type Website, type Subscription } from "../../lib/api";
+import { linkApi, websiteApi, billingApi, referralApi, type BtcPayment, type ChallengeStyle, type PrivateDomains, type ShortDomain, type ShortLink, type BotAction, type Website, type Subscription } from "../../lib/api";
 import { useLivePoll } from "../../lib/useLivePoll";
 import Button from "../../components/ui/Button";
 import Modal from "../../components/ui/Modal";
@@ -129,6 +129,28 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
     await start(renewId);
   }
 
+  // Wallet balance, so a renewal or purchase can be paid from it. Non-critical:
+  // if it fails to load the card and crypto buttons still work.
+  const [walletCents, setWalletCents] = useState(0);
+  useEffect(() => {
+    referralApi.me().then((r) => setWalletCents(r.balance_cents)).catch(() => {});
+  }, [orgId]);
+  const canPayFromWallet = walletCents >= price * 100;
+
+  /** Pay for a purchase or renewal from the wallet. The server debits first and
+   *  only then records the order, so a failed debit leaves nothing half-done. */
+  async function payFromWallet(opts: { domain?: number; renew_domain?: number }) {
+    setBusy(true); setMsg("");
+    try {
+      await linkApi.privateDomainFromWallet(orgId, opts);
+      notify(opts.renew_domain ? "Renewed from your wallet." : "Private domain added from your wallet.");
+      setPicking(false); onChanged();
+      referralApi.me().then((r) => setWalletCents(r.balance_cents)).catch(() => {});
+    } catch (e: any) {
+      setMsg(e?.data?.detail || "Could not pay from your wallet.");
+    } finally { setBusy(false); }
+  }
+
   async function start(renewId?: number, domainId?: number) {
     setBusy(true); setMsg("");
     try {
@@ -232,6 +254,12 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
                         <Button onClick={() => buy(d.id)} variant="outline" disabled={busy}>
                           {busy ? "…" : `Renew · $${price}${per}`}
                         </Button>
+                        {canPayFromWallet && (
+                          <Button variant="outline" disabled={busy}
+                            onClick={() => payFromWallet({ renew_domain: d.id })}>
+                            From wallet
+                          </Button>
+                        )}
                         {btcEnabled && (
                           <button type="button" onClick={() => startBtc({ renew_domain: d.id })}
                             disabled={btcBusy} title="Renew with Bitcoin"
@@ -244,10 +272,18 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
                       // Still offered, because renewing early stacks onto the time
                       // already left rather than wasting it — but as a quiet link,
                       // not a button competing for attention a year ahead of time.
-                      <button type="button" onClick={() => buy(d.id)} disabled={busy}
-                        className="text-xs font-semibold text-fg-dim hover:text-brand hover:underline">
-                        {busy ? "…" : "Renew early"}
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <button type="button" onClick={() => buy(d.id)} disabled={busy}
+                          className="text-xs font-semibold text-fg-dim hover:text-brand hover:underline">
+                          {busy ? "…" : "Renew early"}
+                        </button>
+                        {canPayFromWallet && (
+                          <button type="button" onClick={() => payFromWallet({ renew_domain: d.id })} disabled={busy}
+                            className="text-xs font-semibold text-brand hover:underline">
+                            Renew from wallet
+                          </button>
+                        )}
+                      </div>
                     )
                   )}
                 </div>
@@ -347,6 +383,10 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
         )}
 
         {msg && <p className="mt-3 text-xs text-red-600">{msg}</p>}
+        <p className="mt-3 text-xs text-fg-dim">
+          Wallet balance: ${(walletCents / 100).toFixed(2)}
+          {!canPayFromWallet && <> · <a href="/dashboard/billing" className="font-semibold text-brand hover:underline">Add funds</a> to pay from it</>}
+        </p>
 
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={() => setPicking(false)} disabled={busy}>
@@ -358,6 +398,12 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/50 px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-500/10 disabled:opacity-50">
               <span className="text-base leading-none">₿</span> {btcBusy ? "Starting…" : "Pay with Bitcoin"}
             </button>
+          )}
+          {canPayFromWallet && (
+            <Button variant="outline" disabled={busy || picked === null}
+              onClick={() => picked && payFromWallet({ domain: picked })}>
+              {busy ? "Paying\u2026" : `Pay $${price} from wallet`}
+            </Button>
           )}
           <Button
             onClick={() => picked && start(undefined, picked)}

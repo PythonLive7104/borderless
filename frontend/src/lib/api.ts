@@ -162,13 +162,14 @@ export interface ReferralSummary {
   code: string;
   balance_cents: number;
   earned_cents: number;
-  reward_cents: number;
+  /** Share of each real-money payment a referrer earns, e.g. 10. */
+  reward_percent: number;
   referred_count: number;
   paying_count: number;
   referrals: ReferralRow[];
 }
 export interface CreditEntryRow {
-  amount_cents: number; kind: "earned" | "redeemed" | "adjustment";
+  amount_cents: number; kind: "earned" | "redeemed" | "adjustment" | "topup" | "spent" | "refund";
   note: string; created_at: string;
 }
 

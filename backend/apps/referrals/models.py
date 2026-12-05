@@ -24,7 +24,7 @@ cost real money:
      tabs clicking "redeem" at once cannot both succeed.
 
 Amounts are in CENTS throughout. Plan prices are whole dollars in this codebase,
-but a reward is $2 and part-dollar adjustments are the kind of thing that turns
+but a reward is 10% of a payment and part-dollar adjustments are the kind of thing that turns
 up later; integer cents avoids ever having a float near money.
 """
 import secrets
@@ -33,8 +33,10 @@ import string
 from django.conf import settings
 from django.db import models, transaction
 
-#: What a referrer earns each time someone they referred pays. $2.00.
-REWARD_CENTS = 200
+#: Share of every real-money payment a referrer earns, as credit. Applied to
+#: what the referred user actually paid (plan payments and wallet top-ups),
+#: never to spending credit, so credit cannot mint more credit.
+REFERRAL_PERCENT = 10
 
 # No vowels, no 0/O/1/I/L — these get read aloud and typed by hand.
 _ALPHABET = "23456789BCDFGHJKMNPQRSTVWXYZ"

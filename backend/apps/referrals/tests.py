@@ -1,9 +1,10 @@
+from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from apps.billing.models import Plan
-from apps.referrals.models import REWARD_CENTS, CreditEntry, Referral, Wallet, wallet_for
+from apps.referrals.models import REFERRAL_PERCENT, CreditEntry, Referral, Wallet, wallet_for
 from apps.referrals.service import (RedeemError, attach_referral, award_for_payment,
                                     can_cover, redeem, summary)
 
@@ -49,6 +50,10 @@ class AttachReferralTest(TestCase):
         self.assertEqual(Referral.objects.filter(referred=self.bob).count(), 1)
 
 
+PAID = 2000                       # a $20 payment by the referred user
+REWARD_CENTS = PAID * REFERRAL_PERCENT // 100   # 10% of it: $2.00
+
+
 class AwardTest(TestCase):
     def setUp(self):
         self.alice = make_user("alice@example.com")
@@ -56,34 +61,54 @@ class AwardTest(TestCase):
         attach_referral(self.bob, wallet_for(self.alice).code)
 
     def test_payment_credits_the_referrer(self):
-        entry = award_for_payment(self.bob, "bachs:sess_1")
+        entry = award_for_payment(self.bob, "bachs:sess_1", amount_cents=PAID)
         self.assertIsNotNone(entry)
         w = wallet_for(self.alice)
         self.assertEqual(w.balance_cents, REWARD_CENTS)
         self.assertEqual(w.earned_cents, REWARD_CENTS)
 
+    def test_reward_is_ten_percent_of_what_was_paid(self):
+        self.assertEqual(REFERRAL_PERCENT, 10)
+        award_for_payment(self.bob, "bachs:big", amount_cents=69_00)   # Basic monthly
+        self.assertEqual(wallet_for(self.alice).balance_cents, 690)
+
+    def test_reward_rounds_down_and_zero_pays_nothing(self):
+        self.assertIsNotNone(award_for_payment(self.bob, "bachs:odd", amount_cents=1999))
+        self.assertEqual(wallet_for(self.alice).balance_cents, 199)
+        self.assertIsNone(award_for_payment(self.bob, "bachs:none", amount_cents=0))
+        self.assertIsNone(award_for_payment(self.bob, "bachs:free"))
+
+    def test_a_confirmed_topup_pays_the_referrer(self):
+        from apps.referrals.models import WalletTopup
+        from apps.referrals.service import complete_topup
+        topup = WalletTopup.objects.create(user=self.bob, bachs_session_id="sess_t1")
+        with patch("apps.billing.bachs.amount_cents", return_value=5000):
+            complete_topup(topup, {})
+        self.assertEqual(wallet_for(self.bob).balance_cents, 5000)
+        self.assertEqual(wallet_for(self.alice).balance_cents, 500)
+
     def test_every_payment_earns_again(self):
-        award_for_payment(self.bob, "bachs:sess_1")
-        award_for_payment(self.bob, "bachs:sess_2")
+        award_for_payment(self.bob, "bachs:sess_1", amount_cents=PAID)
+        award_for_payment(self.bob, "bachs:sess_2", amount_cents=PAID)
         self.assertEqual(wallet_for(self.alice).balance_cents, 2 * REWARD_CENTS)
         self.assertEqual(Referral.objects.get(referred=self.bob).reward_count, 2)
 
     def test_the_same_payment_never_pays_twice(self):
         """The webhook and the settle-on-return poll both activate a paid
         subscription by design. Exactly one of them may pay out."""
-        self.assertIsNotNone(award_for_payment(self.bob, "bachs:sess_1"))
-        self.assertIsNone(award_for_payment(self.bob, "bachs:sess_1"))
+        self.assertIsNotNone(award_for_payment(self.bob, "bachs:sess_1", amount_cents=PAID))
+        self.assertIsNone(award_for_payment(self.bob, "bachs:sess_1", amount_cents=PAID))
         self.assertEqual(wallet_for(self.alice).balance_cents, REWARD_CENTS)
 
     def test_a_payment_by_an_unreferred_user_pays_nobody(self):
         dave = make_user("dave@example.com")
-        self.assertIsNone(award_for_payment(dave, "bachs:sess_9"))
+        self.assertIsNone(award_for_payment(dave, "bachs:sess_9", amount_cents=PAID))
         self.assertEqual(CreditEntry.objects.count(), 0)
 
     def test_first_reward_at_is_set_once(self):
-        award_for_payment(self.bob, "bachs:sess_1")
+        award_for_payment(self.bob, "bachs:sess_1", amount_cents=PAID)
         first = Referral.objects.get(referred=self.bob).first_reward_at
-        award_for_payment(self.bob, "bachs:sess_2")
+        award_for_payment(self.bob, "bachs:sess_2", amount_cents=PAID)
         self.assertEqual(Referral.objects.get(referred=self.bob).first_reward_at, first)
 
 
@@ -115,7 +140,7 @@ class RedeemTest(TestCase):
         bob = make_user("bob@example.com")
         attach_referral(bob, wallet_for(self.alice).code)
         for i in range(13):  # 13 x $2 = $26, enough for a $25 week
-            award_for_payment(bob, f"bachs:s{i}")
+            award_for_payment(bob, f"bachs:s{i}", amount_cents=PAID)
         earned_before = wallet_for(self.alice).earned_cents
         redeem(self.alice, self.plan, "weekly", organization_id=1)
         w = wallet_for(self.alice)
@@ -128,7 +153,7 @@ class RedeemTest(TestCase):
         bob = make_user("bob@example.com")
         attach_referral(bob, wallet_for(self.alice).code)
         for i in range(13):
-            award_for_payment(bob, f"bachs:s{i}")
+            award_for_payment(bob, f"bachs:s{i}", amount_cents=PAID)
         redeem(self.alice, self.plan, "weekly", organization_id=1)
         w = wallet_for(self.alice)
         ledger = sum(e.amount_cents for e in CreditEntry.objects.filter(wallet=w))
@@ -159,7 +184,7 @@ class SummaryTest(TestCase):
         alice = make_user("alice@example.com")
         bob = make_user("bob@example.com")
         attach_referral(bob, wallet_for(alice).code)
-        award_for_payment(bob, "bachs:s1")
+        award_for_payment(bob, "bachs:s1", amount_cents=PAID)
         self.assertEqual(summary(alice)["paying_count"], 1)
 
 

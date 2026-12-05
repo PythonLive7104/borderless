@@ -76,7 +76,7 @@ export default function Referrals() {
   if (!data) return <div className="card shadow-soft p-6 text-sm text-fg-muted">Loading…</div>;
 
   const link = `${window.location.origin}/?ref=${data.code}`;
-  const reward = usd(data.reward_cents);
+  const reward = `${data.reward_percent}%`;
 
   // Written for the person receiving it, not for us: it says what the product
   // does and why they'd care, and leads with the problem rather than the
@@ -112,13 +112,14 @@ export default function Referrals() {
     <div>
       <h1 className="text-2xl font-extrabold tracking-tight">Refer a friend</h1>
       <p className="mt-1 text-sm text-fg-muted">
-        Earn {reward} every time someone you referred pays — not just the first time.
+        Earn {reward} of everything the people you refer pay — not just their first payment.
       </p>
 
       <PageNote id="referrals">
-        Share your link. When someone signs up through it and pays for a plan, you get
-        <b> {reward} in credit</b>. Every renewal they pay earns you {reward} again. Once your
-        balance covers a plan, you can use it to buy or renew without paying anything.
+        Share your link. When someone signs up through it, you earn <b>{reward} of every
+        payment they make</b> — plans, renewals and wallet top-ups — as wallet credit. For example,
+        a $69 monthly plan earns you $6.90. Once your balance covers a plan or a private domain,
+        you can use it without paying anything.
       </PageNote>
 
       {/* balance + link */}

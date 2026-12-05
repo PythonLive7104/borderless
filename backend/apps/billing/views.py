@@ -237,6 +237,9 @@ def _award_referral(sub, plan, interval, paid_ref: str):
             owner,
             source_ref=f"bachs:{paid_ref}",
             note=f"{plan.name} ({interval or sub.interval})",
+            # What the customer paid. A promo that doubles the period leaves the
+            # price unchanged, so the plan price is the amount on the invoice.
+            amount_cents=int(plan.price_for(interval or sub.interval)) * 100,
         )
     except Exception:  # pragma: no cover - defensive
         import logging
