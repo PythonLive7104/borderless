@@ -152,6 +152,11 @@ export default function Landing() {
               <DemoVideo />
             </div>
             <p className="mt-4 text-sm text-slate-400">No credit card required · 7-day trial · Cancel anytime</p>
+            <p className="mt-2 text-sm">
+              <Link to="/tools" className="font-semibold text-sky-300 hover:text-white">
+                Not ready to sign up? Try the free tools →
+              </Link>
+            </p>
             <a
               href="https://launchbuff.com/products/trynobot-9rgbgq"
               target="_blank"
@@ -193,6 +198,29 @@ export default function Landing() {
               <div className="text-3xl font-extrabold tracking-tight text-fg transition-colors group-hover:text-brand">{v}</div>
               <div className="mt-1 text-sm text-fg-muted">{k}</div>
             </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* FREE TOOLS — useful on their own, no signup. Each one ends with the
+          honest limit of what it can know, then points at measuring for real. */}
+      <Section className="!py-16">
+        <SectionHead eyebrow="Free tools" title="Check your ad traffic before you sign up"
+          sub="No account needed. The results are estimates and starting points, not proof of fraud." />
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {[
+            ["/tools/ad-budget-leakage-calculator", "Ad budget leakage calculator",
+             "Turn your spend, cost per click and suspicious-click estimate into a monthly and yearly exposure figure."],
+            ["/tools/click-fraud-risk-checker", "Click fraud risk checker",
+             "Answer seven questions about your paid traffic and see a risk band with the reasons behind it."],
+            ["/bot-check", "Website bot exposure scan",
+             "Scan any public site for the signals that make it easy for automated traffic to reach it."],
+          ].map(([to, title, desc]) => (
+            <Link key={to} to={to} className="card card-hover shadow-soft block p-6">
+              <h3 className="text-lg font-bold">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-fg-muted">{desc}</p>
+              <span className="mt-4 inline-block text-sm font-semibold text-brand">Try it free →</span>
+            </Link>
           ))}
         </div>
       </Section>
