@@ -55,6 +55,7 @@ export const FOOTER_COLS = [
     title: "Learn",
     links: [
       { label: "Free bot check", to: "/bot-check" },
+      { label: "For agencies", to: "/for-agencies" },
       { label: "Free tools", to: "/tools" },
       { label: "Ad budget calculator", to: "/tools/ad-budget-leakage-calculator" },
       { label: "Click fraud risk checker", to: "/tools/click-fraud-risk-checker" },

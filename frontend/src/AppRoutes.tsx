@@ -23,6 +23,7 @@ import Compare from "./pages/marketing/Compare";
 import CompareDetail from "./pages/marketing/CompareDetail";
 import Blog from "./pages/marketing/Blog";
 import BlogPost from "./pages/marketing/BlogPost";
+import ForAgencies from "./pages/marketing/ForAgencies";
 import Tools from "./pages/marketing/Tools";
 import LeakageCalculator from "./pages/marketing/LeakageCalculator";
 import FraudRiskChecker from "./pages/marketing/FraudRiskChecker";
@@ -82,6 +83,7 @@ export default function AppRoutes() {
           <Route path="/api" element={<ApiPage />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/bot-check" element={<BotCheck />} />
+          <Route path="/for-agencies" element={<ForAgencies />} />
           <Route path="/tools" element={<Tools />} />
           <Route path="/tools/ad-budget-leakage-calculator" element={<LeakageCalculator />} />
           <Route path="/tools/click-fraud-risk-checker" element={<FraudRiskChecker />} />
