@@ -388,6 +388,7 @@ func (h *handler) collect(w http.ResponseWriter, r *http.Request) {
 	// Ad-network review bots get the SAME page as everyone (never a different
 	// one — that would be cloaking); we only label them so the advertiser's
 	// analytics can separate real human clicks from the platform's own reviews.
+	redirect = httpURLOnly(redirect)
 	if verifiedCrawler {
 		action, tag, redirect = "allow", "", ""
 		result.Signals = append(result.Signals, "verified_crawler")
@@ -473,6 +474,22 @@ func (h *handler) collect(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// httpURLOnly returns u when it is an absolute http(s) URL with a host, and ""
+// otherwise. A redirect target comes from Redis, written by the control plane
+// after validation; this is the second lock, so a bad value that got into the
+// store some other way (an old row, a bug, a manual edit) still cannot send a
+// visitor to javascript:, data: or a scheme-relative URL.
+func httpURLOnly(u string) string {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || p.Host == "" || p.User != nil {
+		return ""
+	}
+	if p.Scheme != "http" && p.Scheme != "https" {
+		return ""
+	}
+	return u
 }
 
 // monitorVerdict implements per-site "monitor only" mode. When the site is in
@@ -599,6 +616,7 @@ func (h *handler) score(ctx context.Context, siteID, ip, ua, ja3, ja4, country, 
 			"path":            urlPath(path),
 		},
 	})
+	redirect = httpURLOnly(redirect)
 	// A forward-confirmed crawler (Googlebot, Safe Browsing, Bing…) sees exactly
 	// what a human sees. Overrides a rule-driven block/redirect so the site
 	// isn't deceptive to Google; a manual IP denylist below can still stop it.
@@ -960,7 +978,7 @@ func (h *handler) shortlink(w http.ResponseWriter, r *http.Request) {
 		case "block":
 			mode = "block"
 		case "redirect":
-			if redirect != "" {
+			if redirect = httpURLOnly(redirect); redirect != "" {
 				mode, dest = "redirect", redirect
 			}
 		}
@@ -1056,7 +1074,7 @@ func (h *handler) shortlink(w http.ResponseWriter, r *http.Request) {
 	case "blank":
 		w.WriteHeader(http.StatusOK) // quietly nothing
 	case "decoy":
-		if link.DecoyURL != "" {
+		if httpURLOnly(link.DecoyURL) != "" {
 			http.Redirect(w, r, link.DecoyURL, http.StatusFound)
 		} else {
 			http.NotFound(w, r)
@@ -1069,6 +1087,10 @@ func (h *handler) shortlink(w http.ResponseWriter, r *http.Request) {
 		// NB: the traffic event above logs link.Destination, never `out` — the
 		// forwarded params can carry PII (survey links commonly hold an email)
 		// and that has no business sitting in the click log.
+		if httpURLOnly(out) == "" {
+			http.NotFound(w, r) // never send a visitor anywhere but an http(s) URL
+			return
+		}
 		http.Redirect(w, r, out, http.StatusFound)
 	}
 }

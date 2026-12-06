@@ -6,6 +6,7 @@ import { DialogProvider } from "./context/DialogContext";
 import AppRoutes from "./AppRoutes";
 import { COMPARISONS, COMPARISON_CHECKED } from "./data/comparisons";
 import { postsByDate } from "./data/posts";
+import { SOLUTIONS } from "./data/solutions";
 
 // Called by the prerender script for each public route.
 export function render(url: string): string {
@@ -98,5 +99,13 @@ export function routes(): PrerenderRoute[] {
     lastmod: p.date,
   }));
 
-  return [...staticRoutes, ...compareRoutes, ...blogRoutes];
+  const solutionRoutes: PrerenderRoute[] = SOLUTIONS.map((s) => ({
+    path: `/${s.slug}`,
+    out: `${s.slug}/index.html`,
+    title: s.title,
+    desc: s.description,
+    priority: "0.8",
+  }));
+
+  return [...staticRoutes, ...compareRoutes, ...solutionRoutes, ...blogRoutes];
 }

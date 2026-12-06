@@ -19,6 +19,8 @@
  *  claiming it rather than stated as fact.
  */
 
+import { SEO_POSTS } from "./postsSeo";
+
 export type Block =
   | { kind: "p"; text: string }
   | { kind: "h2"; text: string }
@@ -47,7 +49,7 @@ export interface Post {
   related?: { label: string; to: string }[];
 }
 
-export const POSTS: Post[] = [
+const CORE_POSTS: Post[] = [
   {
     slug: "how-to-tell-if-your-google-ads-traffic-is-real",
     title: "How to tell if your Google Ads traffic is real",
@@ -212,6 +214,8 @@ export const POSTS: Post[] = [
     ],
   },
 ];
+
+export const POSTS: Post[] = [...CORE_POSTS, ...SEO_POSTS];
 
 /** Newest first — the index and the sitemap both rely on this order. */
 export const postsByDate = (): Post[] =>

@@ -2,8 +2,10 @@
 import hashlib
 import hmac
 import json
+import urllib.error
 import urllib.request
 
+from . import netsafe
 from .models import Webhook, WebhookDelivery
 
 
@@ -19,6 +21,13 @@ def dispatch(org_id: int, event: str, payload: dict):
         body = json.dumps({"event": event, "data": payload}).encode()
         sig = _sign(hook.secret, body)
         ok, code, attempts = False, None, 0
+        # Checked again at delivery, not only when saved: a hostname that was
+        # public when the webhook was created can be re-pointed at an internal
+        # address later. Nothing is sent, and nothing is learned, if it fails.
+        if netsafe.check_fetch_url(hook.url):
+            WebhookDelivery.objects.create(webhook=hook, event=event, success=False,
+                                           status_code=None, attempts=0)
+            continue
         for attempt in range(2):  # 1 try + 1 retry
             attempts = attempt + 1
             try:
@@ -27,11 +36,13 @@ def dispatch(org_id: int, event: str, payload: dict):
                     "X-TryNoBot-Event": event,
                     "X-TryNoBot-Signature": sig,
                 })
-                with urllib.request.urlopen(req, timeout=3) as resp:
+                with netsafe.open_guarded(req, timeout=3) as resp:
                     code = resp.status
                     ok = 200 <= code < 300
                 if ok:
                     break
+            except urllib.error.HTTPError as e:
+                code, ok = e.code, False
             except Exception:
                 ok = False
         WebhookDelivery.objects.create(webhook=hook, event=event, success=ok,

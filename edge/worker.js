@@ -45,6 +45,11 @@ export default {
 
     // Build the destination, forwarding query params when the link opts in.
     let dest = record.dest;
+    // Second lock behind the control plane's validation: only ever redirect to an
+    // absolute http(s) URL, never javascript:, data: or anything else.
+    if (!/^https?:\/\//i.test(dest)) {
+      return fetch(request);   // let the origin decide
+    }
     if (record.forward_params && url.search) {
       const incoming = new URLSearchParams(url.search);
       const keep = Array.isArray(record.forward_keys) && record.forward_keys.length

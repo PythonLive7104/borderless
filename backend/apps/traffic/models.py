@@ -122,3 +122,31 @@ class Conversion(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["website", "created_at"])]
+
+
+class FalsePositiveReport(models.Model):
+    """A customer saying "this visit was a real person".
+
+    Feedback only: filing one changes no score, rule or block, so it can't be
+    used to switch protection off. It is kept with a snapshot of the event's
+    score and signals (the event row can age out) so reports can be reviewed
+    for patterns, e.g. one signal that keeps flagging real people.
+    """
+    event = models.ForeignKey(TrafficEvent, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="false_positive_reports")
+    website = models.ForeignKey(Website, on_delete=models.CASCADE, related_name="false_positive_reports")
+    user = models.ForeignKey("accounts.User", on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="+")
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    risk_score = models.IntegerField(null=True, blank=True)
+    classification = models.CharField(max_length=16, blank=True)
+    action = models.CharField(max_length=16, blank=True)
+    signals = models.JSONField(default=list, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    reviewed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(
+            fields=["event", "user"], name="one_false_positive_report_per_user_event")]

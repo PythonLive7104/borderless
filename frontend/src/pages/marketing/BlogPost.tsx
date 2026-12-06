@@ -6,6 +6,7 @@ import { Section } from "../../components/ui/Section";
 import { postBySlug, postsByDate, type Block } from "../../data/posts";
 import { IArrow } from "../../components/ui/icons";
 import JsonLd from "../../components/marketing/JsonLd";
+import Breadcrumbs from "../../components/marketing/Breadcrumbs";
 import { blogPosting, breadcrumbs, graph } from "../../lib/schema";
 
 /** Rough word count from the post's own blocks, for articleBody length signals.
@@ -143,9 +144,11 @@ export default function BlogPost() {
       <JsonLd data={jsonLd} />
       <article className="container-page py-14">
         <div className="mx-auto max-w-2xl">
-          <Link to="/blog" className="text-sm font-semibold text-brand hover:underline">
-            ← All articles
-          </Link>
+          <Breadcrumbs trail={[
+            { name: "Home", path: "/" },
+            { name: "Blog", path: "/blog" },
+            { name: post.title, path: `/blog/${post.slug}` },
+          ]} />
           <div className="mt-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
             <span>{post.tag}</span>
             <span className="text-fg-dim">·</span>

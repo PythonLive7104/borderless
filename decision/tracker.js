@@ -256,7 +256,11 @@
   // "redirect" was ever acted on.
   function act(d) {
     if (!d) { reveal(); return; }
-    if (d.action === 'redirect' && d.redirect) { location.replace(d.redirect); return; }
+    if (d.action === 'redirect' && d.redirect) {
+      // Only ever navigate to an absolute http(s) URL, never javascript: or data:.
+      if (/^https?:\/\//i.test(d.redirect)) { location.replace(d.redirect); return; }
+      reveal(); return;
+    }
     if (d.action === 'block') { deny(); return; }
     reveal();
   }

@@ -26,3 +26,15 @@ from .models import Conversion  # noqa
 class ConversionAdmin(admin.ModelAdmin):
     list_display = ("event_name", "website", "revenue", "currency", "utm_source", "created_at")
     list_filter = ("currency",)
+
+
+from .models import FalsePositiveReport  # noqa
+
+
+@admin.register(FalsePositiveReport)
+class FalsePositiveReportAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "website", "ip", "risk_score", "classification", "action", "reviewed")
+    list_filter = ("reviewed", "classification", "action")
+    search_fields = ("ip", "note", "website__name")
+    readonly_fields = ("event", "website", "user", "ip", "risk_score", "classification",
+                       "action", "signals", "created_at")

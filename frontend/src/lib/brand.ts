@@ -56,6 +56,11 @@ export const FOOTER_COLS = [
     links: [
       { label: "Free bot check", to: "/bot-check" },
       { label: "For agencies", to: "/for-agencies" },
+      { label: "For Google Ads", to: "/for-google-ads" },
+      { label: "For Meta Ads", to: "/for-meta-ads" },
+      { label: "For affiliates", to: "/for-affiliate-marketers" },
+      { label: "For e-commerce", to: "/for-ecommerce" },
+      { label: "For lead generation", to: "/for-lead-generation" },
       { label: "Free tools", to: "/tools" },
       { label: "Ad budget calculator", to: "/tools/ad-budget-leakage-calculator" },
       { label: "Click fraud risk checker", to: "/tools/click-fraud-risk-checker" },

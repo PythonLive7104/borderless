@@ -9,7 +9,7 @@ from rest_framework import generics, views
 from rest_framework.response import Response
 
 from apps.organizations.models import OrganizationMember
-from apps.traffic.models import Visitor, TrafficEvent, Conversion
+from apps.traffic.models import Visitor, TrafficEvent, Conversion, FalsePositiveReport
 from .serializers import EventSerializer, VisitorSerializer
 
 RANGES = {"today": 1, "7d": 7, "30d": 30, "90d": 90}
@@ -191,6 +191,26 @@ class EventListView(generics.ListAPIView):
         if s := p.get("search"):
             qs = qs.filter(Q(ip__icontains=s) | Q(url__icontains=s) | Q(visitor__visitor_id__icontains=s))
         return qs.select_related("visitor", "session").order_by("-created_at")
+
+
+class EventReportView(views.APIView):
+    """POST /analytics/events/<id>/report/ — "this was a real person".
+
+    Feedback only: nothing about scoring, rules or blocking changes. Idempotent
+    per user and event, so a double click can't pile up duplicates.
+    """
+
+    def post(self, request, pk):
+        event = _events(request.user, {}).filter(pk=pk).first()
+        if event is None:
+            return Response({"detail": "Not found."}, status=404)
+        note = str(request.data.get("note", ""))[:500]
+        report, created = FalsePositiveReport.objects.get_or_create(
+            event=event, user=request.user,
+            defaults=dict(website=event.website, ip=event.ip, risk_score=event.risk_score,
+                          classification=event.classification, action=event.action,
+                          signals=list(event.signals or []), note=note))
+        return Response({"reported": True, "created": created}, status=201 if created else 200)
 
 
 class SourcesView(views.APIView):

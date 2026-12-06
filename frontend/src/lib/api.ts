@@ -635,6 +635,9 @@ export interface WeeklyReport {
 }
 
 export const analyticsApi = {
+  /** "This was a real person". Feedback only: changes no score, rule or block. */
+  reportFalsePositive: (eventId: number, note = "") =>
+    http.post<{ reported: boolean; created: boolean }>(`/analytics/events/${eventId}/report/`, { note }),
   weeklyReport: (orgId: number) => http.get<WeeklyReport>(`/analytics/weekly-report/?${qs({ organization: orgId })}`),
   sendWeeklyReport: (orgId: number) => http.post<{ sent_to: string }>("/analytics/weekly-report/", { organization: orgId }),
   overview: (orgId: number, range = "7d", website = "") =>

@@ -68,6 +68,20 @@ class ShortLinkSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("That domain isn't available to this workspace.")
         return domain
 
+    def _safe_destination(self, url):
+        if url:
+            from apps.integrations import netsafe
+            err = netsafe.check_destination_url(url)
+            if err:
+                raise serializers.ValidationError(err)
+        return url
+
+    def validate_destination_url(self, url):
+        return self._safe_destination(url)
+
+    def validate_decoy_url(self, url):
+        return self._safe_destination(url)
+
     def validate(self, attrs):
         if "scan_optout" in self.initial_data:
             raise serializers.ValidationError({"scan_optout": (

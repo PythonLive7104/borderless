@@ -102,7 +102,12 @@ def _fetch(url, *, timeout=TIMEOUT, max_bytes=MAX_BYTES,
     customer waits on a button and so trades a little patience for latency: a
     shorter timeout, fewer hops, and an early stop once the tag is in hand.
     """
-    opener = urllib.request.build_opener(_NoRedirect)
+    # The guarded handlers re-check the address actually connected to, because
+    # _validate() resolves the name once and urllib resolves it again: a host
+    # that flips from a public to a private address between the two (DNS
+    # rebinding) would otherwise slip through.
+    from apps.integrations.netsafe import guarded_handlers
+    opener = urllib.request.build_opener(_NoRedirect, *guarded_handlers())
     seen = 0
     while True:
         ok, err = _validate(url)

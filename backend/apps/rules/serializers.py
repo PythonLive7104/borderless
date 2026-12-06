@@ -40,6 +40,14 @@ class RuleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("That redirect isn't in this workspace.")
         return link
 
+    def validate_redirect_url(self, url):
+        if url:
+            from apps.integrations import netsafe
+            err = netsafe.check_destination_url(url)
+            if err:
+                raise serializers.ValidationError(err)
+        return url
+
     def validate(self, attrs):
         website = attrs.get("website")
         org = attrs.get("organization") or getattr(self.instance, "organization", None)
