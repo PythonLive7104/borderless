@@ -35,18 +35,18 @@ type Plan = {
 const PLANS: Plan[] = [
   {
     name: "Basic", price: 25, priceMonthly: 69, priceYearly: 690, tag: "Smart redirects with bot detection, for solo buyers",
-    cta: "Get Basic", adClicks: 10000, redirects: "2", domains: "5", redirectsMonthly: "5", domainsMonthly: "10", redirectsYearly: "10", domainsYearly: "20", access: "7 days of access",
+    cta: "Get Basic", adClicks: 10000, redirects: "2", domains: "5", redirectsMonthly: "5", domainsMonthly: "10", redirectsYearly: "10", domainsYearly: "20", access: "Weekly plan · 7 days",
     groups: [{ items: PLAN_BASE }],
   },
   {
     name: "Plus", price: 40, priceMonthly: 119, priceYearly: 1190, tag: "More links & domains for growing campaigns",
-    cta: "Get Plus", highlight: true, adClicks: 50000, redirects: "5", domains: "10", redirectsMonthly: "10", domainsMonthly: "20", redirectsYearly: "20", domainsYearly: "40", access: "7 days of access",
+    cta: "Get Plus", highlight: true, adClicks: 50000, redirects: "5", domains: "10", redirectsMonthly: "10", domainsMonthly: "20", redirectsYearly: "20", domainsYearly: "40", access: "Weekly plan · 7 days",
     groups: [{ items: PLAN_BASE },
              { label: `${PLAN_ROLLUP.plus}, plus:`, items: PLAN_ADD.plus, added: true }],
   },
   {
     name: "Pro", price: 70, priceMonthly: 199, priceYearly: 1990, tag: "Top limits & dedicated support for agencies",
-    cta: "Get Pro", ribbon: "TOP VALUE", adClicks: 150000, redirects: "10", domains: "20", redirectsMonthly: "20", domainsMonthly: "40", redirectsYearly: "40", domainsYearly: "80", access: "7 days of access",
+    cta: "Get Pro", ribbon: "TOP VALUE", adClicks: 150000, redirects: "10", domains: "20", redirectsMonthly: "20", domainsMonthly: "40", redirectsYearly: "40", domainsYearly: "80", access: "Weekly plan · 7 days",
     groups: [
       { items: PLAN_BASE },
       { label: `${PLAN_ROLLUP.pro}, plus:`, items: PLAN_ADD.pro, added: true },
@@ -83,7 +83,8 @@ function faqs(fee: string): [string, string][] {
     : "No. The price you see is the price you pay — we cover the payment processing fee ourselves. There's no setup fee, no overage billing, and no automatic renewal."],
   ["What counts as an ad click?", "One visit that arrived from a paid ad — we read the click identifier the ad network adds to your landing URL (Google's gclid, Microsoft's msclkid and the rest), or a paid utm_medium. It's counted once per visitor session, not per page: someone who clicks your ad and then reads six pages is one ad click. Organic, direct and email traffic is still scored and shown in your dashboard, but never counted against this allowance."],
   ["What are redirects and antibot sites?", "'Redirects' are the smart short links you create — each click is bot-scored and routed. 'Antibot sites' are the websites you protect with the tracking snippet. Each tier includes a set number of both. (These are NOT private short domains — a private domain is an optional paid add-on.)"],
-  ["How does weekly billing work?", "Every plan gives 7 days of access. Renew when it runs out. Any days you have left are added on top of whatever you buy next, so renewing early or switching tier never loses you time."],
+  ["How does billing work?", "You pay up front for a period: 7 days on the weekly plan, 30 days on monthly or 365 days on yearly. Renew when it runs out. Any days you have left are added on top of whatever you buy next, so renewing early or switching tier never loses you time."],
+  ["Is there a free trial?", "Yes. Every new workspace starts with a 7-day free trial and no credit card. The trial covers detection and the dashboard for 1 website and 1 campaign; short links need a paid plan. The 7 days is the trial only. Paid plans run for the period you buy."],
   ["Can I change plans later?", "Yes — upgrade or downgrade anytime. Your unused days carry over to the new tier."],
   ];
 }
@@ -125,7 +126,7 @@ function PlusDivider() {
 function forInterval(p: Plan, interval: BillingInterval) {
   if (interval === "yearly") {
     return {
-      price: p.priceYearly, noun: "year", access: "365 days of access",
+      price: p.priceYearly, noun: "year", access: "Yearly plan · 365 days",
       redirects: p.redirectsYearly, domains: p.domainsYearly,
       adClicks: p.adClicks * 12,
       // Against twelve months bought one at a time, which is the comparison an
@@ -135,7 +136,7 @@ function forInterval(p: Plan, interval: BillingInterval) {
   }
   if (interval === "monthly") {
     return {
-      price: p.priceMonthly, noun: "month", access: "30 days of access",
+      price: p.priceMonthly, noun: "month", access: "Monthly plan · 30 days",
       redirects: p.redirectsMonthly, domains: p.domainsMonthly,
       adClicks: p.adClicks,
       saving: p.price * 4 - p.priceMonthly, savingUnit: "mo", versus: "weekly",
@@ -206,7 +207,7 @@ export default function Pricing() {
           <Badge tone="light">Simple, prepaid pricing</Badge>
           <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-extrabold tracking-tight text-white sm:text-5xl">Tariffs & payment</h1>
           <p className="mx-auto mt-4 max-w-xl text-slate-300">
-            Weekly, monthly or yearly access — renew when it runs out, and unused days roll over. No auto-charge, cancel by simply not renewing.
+            Start with a 7-day free trial, no credit card. Then pay for a week, a month or a year of access; renew when it runs out, and unused days roll over. No auto-charge, cancel by simply not renewing.
             {fee && <> All prices are in USD, plus {fee} at checkout.</>}
           </p>
         </div>

@@ -7,6 +7,8 @@ import Button from "../../components/ui/Button";
 import { Section, SectionHead } from "../../components/ui/Section";
 import LogoStrip from "../../components/marketing/LogoStrip";
 import Testimonials from "../../components/marketing/Testimonials";
+import PayingBadge from "../../components/marketing/PayingBadge";
+import CustomerLogos from "../../components/marketing/CustomerLogos";
 import ReferralBand from "../../components/marketing/ReferralBand";
 import JsonLd from "../../components/marketing/JsonLd";
 import { graph, reviews, organization, website, softwareApplication } from "../../lib/schema";
@@ -69,8 +71,8 @@ const FEATURES = [
 const STEPS = [
   ["Connect your website", "Add a site and get a unique tracking ID in seconds."],
   ["Install tracking", "Drop one async script tag — it never blocks page load."],
-  ["Analyze traffic", "We extract 40+ signals from every visit and session."],
-  ["Score visitors", "Each visitor is scored and classified in milliseconds."],
+  ["Analyze traffic", "We check 20+ signals on every visit, from network and device to behaviour."],
+  ["Score visitors", "Each visitor is scored and classified as the visit arrives."],
   ["Protect campaigns", "Apply rules: allow, review, block or tag automatically."],
   ["Measure conversions", "Tie revenue back to the traffic that actually converts."],
 ];
@@ -80,7 +82,7 @@ const STEPS = [
 // performance claim is the kind of thing the ASA, FTC, ACCC and the Competition
 // Bureau act on, quite apart from what it does to a Google Ads review.
 const METRICS = [
-  ["<10ms", "Decision latency"],
+  ["Real-time", "Scoring on every visit"],
   ["0–100", "Risk score per visit"],
   ["JA3 + JA4", "TLS fingerprinting"],
   ["4", "Verdicts: human, suspicious, bot, fraud"],
@@ -152,6 +154,7 @@ export default function Landing() {
               <DemoVideo />
             </div>
             <p className="mt-4 text-sm text-slate-400">No credit card required · 7-day trial · Cancel anytime</p>
+            <PayingBadge className="mt-2 text-sm text-slate-300" />
             <p className="mt-2 text-sm">
               <Link to="/tools" className="font-semibold text-sky-300 hover:text-white">
                 Not ready to sign up? Try the free tools →
@@ -245,7 +248,8 @@ export default function Landing() {
         </div>
       </Section>
 
-      {/* TESTIMONIALS — renders nothing until there is a real one to show. */}
+      {/* SOCIAL PROOF — each piece renders nothing until it is real and permitted. */}
+      <CustomerLogos />
       <Testimonials />
 
       {/* HOW IT WORKS */}

@@ -72,7 +72,6 @@ const OURS = {
   serverSide: "Server-side Shield — PHP, Django, Node, nginx, Cloudflare Workers",
   network: "Cross-customer bot memory, matched on fingerprint cardinality",
   scoring: "0–100 score with the exact signals that produced it",
-  latency: "Under 10ms decision latency",
   trial: "7-day trial, no credit card",
   crawlers: "Verified search crawlers are identified by reverse DNS, not user-agent, "
           + "and always receive the same page as a human visitor",
@@ -93,7 +92,7 @@ export const COMPARISONS: Comparison[] = [
     metaDescription:
       "An honest comparison of TryNoBot and ClickCease: published pricing, included volume, site limits, TLS fingerprinting and server-side blocking. Includes where ClickCease is the better pick.",
     intro:
-      "ClickCease is the best-known name in click-fraud protection and is now part of CHEQ. It is a mature product with years of reviews behind it, and if brand familiarity is what you are buying, it is the safe choice. TryNoBot is newer and takes a different technical approach: scoring happens on a Go hot path in under 10ms, detection includes JA3/JA4 TLS fingerprinting, and the same engine can run server-side — before your page renders — not only from a JavaScript tag.",
+      "ClickCease is the best-known name in click-fraud protection and is now part of CHEQ. It is a mature product with years of reviews behind it, and if brand familiarity is what you are buying, it is the safe choice. TryNoBot is newer and takes a different technical approach: scoring happens in real time on a Go service, detection includes JA3/JA4 TLS fingerprinting, and the same engine can run server-side — before your page renders — not only from a JavaScript tag.",
     verdict:
       "Choose ClickCease if you want the established brand and its ad-platform integrations. Choose TryNoBot if you run more than one site, want server-side and TLS-level detection, or do not want to commit to annual billing to get a reasonable rate.",
     rows: [
@@ -192,7 +191,6 @@ export const COMPARISONS: Comparison[] = [
         label: "Google Ads IP exclusions", us: ADS_EXCLUSIONS_US,
         them: "Automatic IP exclusion push to Google Ads",
       },
-      { label: "Decision latency", us: OURS.latency, them: NOT_PUBLISHED },
       { label: "Trial", us: OURS.trial, them: "7-day free trial" },
     ],
     theirStrengths: [

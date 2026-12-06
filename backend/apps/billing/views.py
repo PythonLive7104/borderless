@@ -615,6 +615,16 @@ class BachsWebhookView(views.APIView):
         return Response({"received": True})
 
 
+class PublicStatsView(views.APIView):
+    """Public, cached, read-only. Exposes one rounded-down number and nothing else."""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from .public_stats import public_paying_count
+        return Response({"paying_customers": public_paying_count()})
+
+
 class PromoInfoView(views.APIView):
     """Public: the running promo, for the banner and the checkout to display.
 

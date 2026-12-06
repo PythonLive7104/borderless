@@ -412,7 +412,7 @@ export default function Billing() {
       <Modal open={cancelOpen} onClose={() => !busy && setCancelOpen(false)} title="Cancel subscription">
         <div className="space-y-4">
           <p className="text-sm text-fg-muted">
-            Your workspace keeps access until the end of the current 7-day period, then won't renew. You can resubscribe anytime.
+            Your workspace keeps access until the end of the period you have paid for, then won't renew. You can resubscribe anytime.
           </p>
           {err && <div className="rounded-lg bg-danger/5 px-3 py-2 text-sm text-red-600">{err}</div>}
           <div className="flex gap-2">

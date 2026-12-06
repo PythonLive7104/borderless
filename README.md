@@ -17,7 +17,7 @@ Built as a two-plane system:
 - **Control plane** — Django DRF: auth, workspaces, websites, traffic rules,
   short links, analytics, billing.
 - **Data plane** — Go decision service: the real-time hot path that scores a
-  visitor and returns allow / block / redirect in single-digit milliseconds.
+  visitor and returns allow / block / redirect in real time.
 - **Frontend** — React (Vite) dashboard + marketing site, server-rendered.
 
 Django owns Postgres (source of truth) and publishes config into **Redis**. The

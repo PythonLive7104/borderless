@@ -7,7 +7,7 @@
 TryNoBot is aimed at advertisers and agencies running paid campaigns on Google
 Ads, Microsoft Ads and Meta. Detection combines IP reputation (datacenter,
 proxy, VPN, recent abuse), JA3/JA4 TLS fingerprinting, browser fingerprinting
-and passive behavioural signals. Decisions are returned in under 10ms and every
+and passive behavioural signals. Decisions are made in real time, as each visit arrives, and every
 score lists the signals that produced it.
 
 Two things worth stating plainly, because they are often assumed otherwise:

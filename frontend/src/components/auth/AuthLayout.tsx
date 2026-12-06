@@ -28,7 +28,7 @@ export default function AuthLayout({ title, subtitle, children, footer }: {
               Real-time scoring, click-fraud detection and campaign protection for advertisers and agencies.
             </p>
             <div className="mt-8 flex gap-6 text-slate-300">
-              {[["<10ms", "decision latency"], ["JA3 + JA4", "TLS fingerprinting"], ["0–100", "risk score"]].map(([v, k]) => (
+              {[["Real-time", "risk scoring"], ["JA3 + JA4", "TLS fingerprinting"], ["0–100", "risk score"]].map(([v, k]) => (
                 <div key={k}><div className="text-2xl font-extrabold text-white">{v}</div><div className="text-xs">{k}</div></div>
               ))}
             </div>

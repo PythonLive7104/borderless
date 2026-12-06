@@ -216,6 +216,11 @@ export interface PublicTestimonial {
   quote: string; name: string; role: string; company: string; rating: number;
 }
 
+export const publicStatsApi = {
+  /** Public: paying-customer count, rounded down to ten, or null when too small to publish. */
+  get: (signal?: AbortSignal) => http.get<{ paying_customers: number | null }>("/billing/public-stats/", signal),
+};
+
 export const testimonialApi = {
   /** Public: featured, approved testimonials for the marketing site. */
   published: (signal?: AbortSignal) =>

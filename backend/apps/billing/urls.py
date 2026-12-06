@@ -3,10 +3,11 @@ from .views import (PaymentMethodsView, PlanListView, SubscriptionView, ChangePl
                     UsageView, CheckoutView, VerifyCheckoutView, BachsWebhookView,
                     RedeemCreditView, AutoRenewView)
 from .btc_views import BtcInfoView, BtcStartView, BtcStatusView
-from .views import PromoInfoView
+from .views import PromoInfoView, PublicStatsView
 
 urlpatterns = [
     path("promo/", PromoInfoView.as_view(), name="promo-info"),
+    path("public-stats/", PublicStatsView.as_view(), name="public-stats"),
     path("btc/", BtcInfoView.as_view(), name="btc-info"),
     path("btc/start/", BtcStartView.as_view(), name="btc-start"),
     path("btc/status/", BtcStatusView.as_view(), name="btc-status"),
