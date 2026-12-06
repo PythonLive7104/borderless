@@ -217,8 +217,8 @@ export interface PublicTestimonial {
 }
 
 export const publicStatsApi = {
-  /** Public: paying-customer count, rounded down to ten, or null when too small to publish. */
-  get: (signal?: AbortSignal) => http.get<{ paying_customers: number | null }>("/billing/public-stats/", signal),
+  /** Public: customers who have paid, rounded down to ten, or null when switched off or too small to publish. */
+  get: (signal?: AbortSignal) => http.get<{ customers_paid: number | null }>("/billing/public-stats/", signal),
 };
 
 export const testimonialApi = {

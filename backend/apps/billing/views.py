@@ -56,6 +56,15 @@ class SubscriptionView(views.APIView):
 
 
 class ChangePlanView(views.APIView):
+    """Activate a plan WITHOUT payment. Staff only.
+
+    This used to be open to any workspace Owner/Admin, which meant anyone could
+    POST here and receive an active paid plan for free. Customers buy plans
+    through checkout; the web app never calls this. It stays as a support tool
+    for staff (comping an account), the same as `manage.py grant_plan`.
+    """
+    permission_classes = [permissions.IsAdminUser]
+
     def post(self, request):
         org_id = request.data.get("organization")
         m = _membership(request.user, org_id)
@@ -68,7 +77,7 @@ class ChangePlanView(views.APIView):
         if interval and interval not in INTERVAL_DAYS:
             return Response({"detail": "Interval must be 'weekly', 'monthly' or 'yearly'."}, status=400)
         sub = _get_subscription(org_id)
-        sub.start_period(plan, interval)  # rollover-aware; payment stubbed for the MVP
+        sub.start_period(plan, interval)  # rollover-aware; staff comp, no payment taken
         sub.save(update_fields=["plan", "status", "interval", "period_start", "period_end",
                                 "pending_plan_slug", "pending_interval"])
         return Response(SubscriptionSerializer(sub).data)
@@ -621,8 +630,8 @@ class PublicStatsView(views.APIView):
     authentication_classes = []
 
     def get(self, request):
-        from .public_stats import public_paying_count
-        return Response({"paying_customers": public_paying_count()})
+        from .public_stats import public_customers_paid
+        return Response({"customers_paid": public_customers_paid()})
 
 
 class PromoInfoView(views.APIView):

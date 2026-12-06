@@ -267,6 +267,10 @@ PRIVATE_DOMAIN_PRICE = int(os.getenv("PRIVATE_DOMAIN_PRICE", "10"))
 # mention it follow automatically. Note the PRICE lives in the Bachs product,
 # not here — this figure is only what we display, so the two have to be changed
 # together or the button advertises one number while the invoice charges another.
+# Show "N+ customers have paid for TryNoBot" on the homepage. Off until you have
+# checked `manage.py paying_count` against the payment processor's dashboard.
+PUBLIC_CUSTOMER_COUNT = os.getenv("PUBLIC_CUSTOMER_COUNT", "0").lower() in ("1", "true", "yes")
+
 PRIVATE_DOMAIN_PERIOD_DAYS = int(os.getenv("PRIVATE_DOMAIN_PERIOD_DAYS", "365"))
 BACHS_PRODUCT_PRIVATE_DOMAIN = os.getenv("BACHS_PRODUCT_PRIVATE_DOMAIN", "")
 
