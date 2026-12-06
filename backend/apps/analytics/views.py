@@ -393,3 +393,31 @@ class SavingsView(views.APIView):
         data = savings_for(org_id, days=_days(request.query_params),
                            website_id=request.query_params.get("website"))
         return Response(data)
+
+
+class WeeklyReportView(views.APIView):
+    """The weekly report for a workspace, as JSON (GET) or sent to the caller
+    as a test email (POST). Members only; always the caller's own address, so
+    this cannot be used to mail anyone else."""
+
+    def _org(self, request):
+        from rest_framework.exceptions import NotFound, ValidationError
+        raw = request.query_params.get("organization") or request.data.get("organization")
+        try:
+            oid = int(raw)
+        except (TypeError, ValueError):
+            raise ValidationError({"organization": "Required."})
+        if oid not in set(_org_ids(request.user)):
+            raise NotFound()
+        return oid
+
+    def get(self, request):
+        from . import weekly_report as wr
+        return Response(wr.build_report(self._org(request)))
+
+    def post(self, request):
+        from . import weekly_report as wr
+        from .weekly_send import send_to
+        if not send_to(request.user, wr.build_report(self._org(request))):
+            return Response({"detail": "We couldn't send the email. Try again shortly."}, status=502)
+        return Response({"sent_to": request.user.email})

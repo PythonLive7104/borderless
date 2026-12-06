@@ -151,7 +151,7 @@ export const http = {
 };
 
 // ---- typed auth calls ----
-export interface NotificationPrefs { email: boolean; high_risk: boolean; usage: boolean; conversions: boolean; }
+export interface NotificationPrefs { email: boolean; high_risk: boolean; usage: boolean; conversions: boolean; weekly_report: boolean; }
 export interface User { id: number; email: string; first_name: string; last_name: string; is_verified: boolean; is_staff: boolean; timezone: string; language: string; notification_prefs: NotificationPrefs; }
 
 // ---- referrals ----
@@ -328,6 +328,8 @@ export interface Website {
   /** Hide the page until the verdict lands, so a blocked visitor never sees
    *  content. Emits data-strict="1" in the snippet. */
   strict_mode: boolean;
+  protection_mode: "protect" | "monitor";
+  would_block_7d: number;
   safe_browsing_flagged: boolean; safe_browsing_threats: string[];
   safe_browsing_checked_at: string | null;
   /** When we last saw our tag in the site's served HTML. Set on its own
@@ -596,7 +598,7 @@ export interface VisitorRow {
 export interface EventRow {
   id: number; type: string; visitor_ref: string; ip: string | null; country: string;
   device: string; browser: string; os: string; url: string; referrer: string;
-  risk_score: number | null; classification: string; action: string; tag: string;
+  risk_score: number | null; classification: string; action: string; would_action?: string; tag: string;
   fingerprint: string; fp_signals: string[]; ja3: string; ja4: string; utm_campaign: string; website_name: string;
   signals: string[]; created_at: string;
 }
@@ -617,7 +619,18 @@ export interface Savings {
   has_cpc: boolean;
 }
 
+export interface WeeklyTotals { events: number; visitors: number; human: number; flagged: number; quality: number | null; blocked: number; redirected: number; would_have_acted: number }
+export interface WeeklyGroup { key: string; total: number; flagged: number; share: number }
+export interface WeeklyReport {
+  organization: { id: number; name: string }; period: { start: string; end: string }; has_traffic: boolean;
+  this_week: WeeklyTotals; last_week: WeeklyTotals; invalid_paid_clicks: number; avg_cpc: number | null;
+  estimated_exposure: number | null; top_sources: WeeklyGroup[]; top_campaigns: WeeklyGroup[]; top_countries: WeeklyGroup[];
+  sites: number; monitor_sites: number; recommendations: string[];
+}
+
 export const analyticsApi = {
+  weeklyReport: (orgId: number) => http.get<WeeklyReport>(`/analytics/weekly-report/?${qs({ organization: orgId })}`),
+  sendWeeklyReport: (orgId: number) => http.post<{ sent_to: string }>("/analytics/weekly-report/", { organization: orgId }),
   overview: (orgId: number, range = "7d", website = "") =>
     http.get<Overview>(`/analytics/overview/?${qs({ organization: orgId, range, website })}`),
   savings: (orgId: number, range = "30d", website = "") =>

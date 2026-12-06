@@ -4,11 +4,12 @@ import { useSeo } from "../../lib/seo";
 export const TOOLS = [
   { slug: "ad-budget-leakage-calculator", name: "Ad budget leakage calculator", blurb: "Turn your spend, CPC and suspicious-click estimate into a monthly and yearly exposure figure, with every assumption shown." },
   { slug: "click-fraud-risk-checker", name: "Click fraud risk checker", blurb: "Answer seven questions about your paid traffic and get a risk band, the reasons behind it, and what to check next." },
+  { slug: "traffic-quality-checker", name: "Traffic quality checker", blurb: "Upload a CSV of visits or clicks and see which rows look automated or low quality, with the reasons. Runs in your browser; nothing is uploaded." },
   { slug: "bot-check", name: "Website bot exposure scanner", blurb: "Scan any public site for the signals that make it easy or hard for automated traffic to reach it.", path: "/bot-check" },
 ];
 
 export default function Tools() {
-  useSeo("Free ad traffic tools", "Free tools for advertisers: an ad budget leakage calculator, a click fraud risk checker and a website bot exposure scanner. No signup needed.");
+  useSeo("Free ad traffic tools", "Free tools for advertisers: an ad budget leakage calculator, a click fraud risk checker, a CSV traffic quality checker and a website bot exposure scanner. No signup needed.");
   return (
     <div className="container-page py-14">
       <div className="mx-auto max-w-2xl text-center">

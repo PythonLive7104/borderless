@@ -13,7 +13,8 @@ from .models import SignupIPLock
 
 User = get_user_model()
 
-DEFAULT_PREFS = {"email": True, "high_risk": True, "usage": True, "conversions": False}
+DEFAULT_PREFS = {"email": True, "high_risk": True, "usage": True, "conversions": False,
+                 "weekly_report": True}
 
 
 # Acquisition keys the marketing site is allowed to report at signup. Anything

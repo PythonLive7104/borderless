@@ -405,9 +405,13 @@ func (h *handler) collect(w http.ResponseWriter, r *http.Request) {
 		action, redirect = "block", ""
 		result.Signals = append(result.Signals, "ip_blocklisted")
 	}
+	// Monitor-only site: keep the verdict for the dashboard, but let the visitor
+	// through. See monitorVerdict.
+	action, redirect, wouldAction := h.monitorVerdict(rctx, p.SiteID, action, redirect)
 	signalsJSON, _ := json.Marshal(result.Signals)
 
 	fields := map[string]any{
+		"would_action":      wouldAction,
 		"site_id":           p.SiteID,
 		"visitor_id":        p.VisitorID,
 		"session_id":        p.SessionID,
@@ -469,6 +473,24 @@ func (h *handler) collect(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// monitorVerdict implements per-site "monitor only" mode. When the site is in
+// monitor mode, a block or redirect verdict is downgraded to allow so no
+// visitor is turned away, and the original verdict is returned as wouldAction
+// so it can be recorded and shown ("would have blocked 14 visitors").
+//
+// The mode is read from Redis key mode:{site}. The key exists only for monitor
+// sites, so a missing key (or a Redis error) means enforce: this must never
+// make a protected site silently stop protecting.
+func (h *handler) monitorVerdict(ctx context.Context, siteID, action, redirect string) (string, string, string) {
+	if action != "block" && action != "redirect" {
+		return action, redirect, ""
+	}
+	if h.st.GetStr(ctx, "mode:"+siteID) != "monitor" {
+		return action, redirect, ""
+	}
+	return "allow", "", action
 }
 
 // scoreResult is a normalized enforcement verdict shared by /v1/decide (JSON)
@@ -593,8 +615,10 @@ func (h *handler) score(ctx context.Context, siteID, ip, ua, ja3, ja4, country, 
 	case ipfilter.Deny:
 		action, redirect = "block", ""
 	}
+	action, redirect, wouldAction := h.monitorVerdict(ctx, siteID, action, redirect)
 	sigJSON, _ := json.Marshal(result.Signals)
 	go h.st.EmitTraffic(context.Background(), map[string]any{
+		"would_action": wouldAction,
 		"site_id": siteID, "visitor_id": "server:" + fp.IP, "session_id": "",
 		"type": "server_check", "url": path, "referrer": referrer,
 		"reviewer": boolStr(reviewerPlatform != ""), "reviewer_platform": reviewerPlatform,

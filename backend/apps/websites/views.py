@@ -52,7 +52,9 @@ class WebsiteViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         self._require_manager(serializer.instance.organization_id)
-        serializer.save()
+        site = serializer.save()
+        from apps.rules.sync import publish_mode
+        publish_mode(site.tracking_id, site.protection_mode)
 
     def perform_destroy(self, instance):
         self._require_manager(instance.organization_id)

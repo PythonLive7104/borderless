@@ -1,6 +1,7 @@
 from django.urls import path
 from .views import (OverviewView, VisitorListView, VisitorDetailView, EventListView,
-                    SourcesView, ConversionsView, ReportView, FunnelView, SavingsView)
+                    SourcesView, ConversionsView, ReportView, FunnelView, SavingsView,
+                    WeeklyReportView)
 
 urlpatterns = [
     path("overview/", OverviewView.as_view(), name="overview"),
@@ -12,4 +13,5 @@ urlpatterns = [
     path("conversions/", ConversionsView.as_view(), name="conversions"),
     path("report/", ReportView.as_view(), name="report"),
     path("funnel/", FunnelView.as_view(), name="funnel"),
+    path("weekly-report/", WeeklyReportView.as_view(), name="weekly-report"),
 ]

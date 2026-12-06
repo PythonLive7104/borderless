@@ -23,6 +23,7 @@ const PREF_META: Record<keyof NotificationPrefs, { label: string; desc: string }
   high_risk: { label: "High-risk traffic alerts", desc: "Get notified when bot or fraud spikes are detected." },
   usage: { label: "Usage limit alerts", desc: "Warnings at 70%, 85% and 100% of your monthly events." },
   conversions: { label: "Conversion alerts", desc: "A note each time a conversion is recorded." },
+  weekly_report: { label: "Weekly traffic report", desc: "A Monday summary of traffic quality, flagged visits and what to do next." },
 };
 
 // A modern section row: description on the left, control on the right.
@@ -44,7 +45,7 @@ export default function Settings() {
   const { startTour } = useTour();
   const [params] = useSearchParams();
   // Deep-link support: ?tab=notify opens the Notify API tab.
-  const initialTab: Tab = params.get("tab") === "notify" ? "Notify API" : "Profile";
+  const initialTab: Tab = params.get("tab") === "notify" ? "Notify API" : params.get("tab") === "notifications" ? "Notifications" : "Profile";
   const [tab, setTab] = useState<Tab>(initialTab);
   // Re-read the parameter when it changes, not only on mount.
   //
@@ -55,6 +56,7 @@ export default function Settings() {
   // the difference is invisible to whoever reports it.
   useEffect(() => {
     if (params.get("tab") === "notify") setTab("Notify API");
+    if (params.get("tab") === "notifications") setTab("Notifications");
   }, [params]);
   const [toast, setToast] = useState("");
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2500); };
@@ -199,7 +201,7 @@ function SecurityTab({ onSaved }: { onSaved: () => void }) {
 
 function NotificationsTab({ onSaved }: { onSaved: () => void }) {
   const { user } = useAuth();
-  const [prefs, setPrefs] = useState<NotificationPrefs>(user?.notification_prefs || { email: true, high_risk: true, usage: true, conversions: false });
+  const [prefs, setPrefs] = useState<NotificationPrefs>(user?.notification_prefs || { email: true, high_risk: true, usage: true, conversions: false, weekly_report: true });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);

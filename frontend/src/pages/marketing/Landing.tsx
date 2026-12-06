@@ -207,12 +207,14 @@ export default function Landing() {
       <Section className="!py-16">
         <SectionHead eyebrow="Free tools" title="Check your ad traffic before you sign up"
           sub="No account needed. The results are estimates and starting points, not proof of fraud." />
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {[
             ["/tools/ad-budget-leakage-calculator", "Ad budget leakage calculator",
              "Turn your spend, cost per click and suspicious-click estimate into a monthly and yearly exposure figure."],
             ["/tools/click-fraud-risk-checker", "Click fraud risk checker",
              "Answer seven questions about your paid traffic and see a risk band with the reasons behind it."],
+            ["/tools/traffic-quality-checker", "Traffic quality checker",
+             "Upload a CSV of visits or clicks and see which rows look automated, with the reasons. Nothing leaves your browser."],
             ["/bot-check", "Website bot exposure scan",
              "Scan any public site for the signals that make it easy for automated traffic to reach it."],
           ].map(([to, title, desc]) => (

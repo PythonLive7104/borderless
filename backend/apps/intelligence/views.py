@@ -184,3 +184,33 @@ def _html_page(heading, body, status=200):
 <body><div class="card"><h1>{heading}</h1><p>{body}</p>
 <a href="{front}">Back to {brand}</a></div></body></html>"""
     return HttpResponse(html, status=status, content_type="text/html; charset=utf-8")
+
+
+class ReportUnsubscribeView(views.APIView):
+    """One-click opt-out from the weekly report. Plain HTML, no login: it is
+    reached from an email. POST is the same action for Gmail/Yahoo one-click."""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return self._handle(request.query_params.get("t", ""))
+
+    def post(self, request):
+        return self._handle(request.query_params.get("t") or request.data.get("t") or "")
+
+    def _handle(self, token):
+        from django.contrib.auth import get_user_model
+        from apps.analytics import weekly_report as wr
+        uid = wr.read_token(token)
+        user = get_user_model().objects.filter(pk=uid).first() if uid else None
+        if not user:
+            return _html_page("That link didn't work",
+                              "We couldn't read that link. Sign in and turn the weekly report off under "
+                              "Settings &rarr; Notifications, or reply to the email and we will do it.", status=400)
+        prefs = dict(user.notification_prefs or {})
+        prefs[wr.PREF_KEY] = False
+        user.notification_prefs = prefs
+        user.save(update_fields=["notification_prefs"])
+        return _html_page("You're unsubscribed",
+                          "You won't get the weekly traffic report any more. Other account emails are unchanged, "
+                          "and you can turn this back on in Settings.")

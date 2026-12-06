@@ -111,7 +111,16 @@ Celery was removed to save RAM, so these run from host cron:
 */10 * * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py reconcile_payments
 45 4 * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py enforce_private_domains
 0 */6 * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py check_safebrowsing
+0 8 * * 1   docker compose -f docker-compose.prod.yml exec -T backend python manage.py send_weekly_reports
 ```
+
+`send_weekly_reports` emails each workspace member the last 7 full UTC days of
+traffic (quality, flagged visits, top sources, what to do next). It is safe to
+re-run: a `ReportDelivery` row per workspace, person and week stops duplicates.
+It skips locked workspaces, weeks with no traffic and anyone who opted out
+(Settings → Notifications, or the one-click link in the email). On first deploy
+run it with `--dry-run` to see the recipient list. It uses the same
+`DEFAULT_FROM_EMAIL`/SMTP settings as every other email.
 
 `reconcile_payments` is the safety net under the payment webhook. It asks Bachs
 about any checkout still marked pending and activates the plan if the money

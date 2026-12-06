@@ -48,6 +48,16 @@ class Website(models.Model):
     # limits; it isn't a site they added.
     is_system = models.BooleanField(default=False, editable=False)
 
+    # "protect" enforces block/redirect rules. "monitor" runs the same scoring
+    # and rules but lets every visitor through, recording what the rule WOULD
+    # have done (TrafficEvent.would_action) so a customer can check for false
+    # positives before turning enforcement on. Existing sites stay "protect".
+    class Mode(models.TextChoices):
+        PROTECT = "protect", "Protect"
+        MONITOR = "monitor", "Monitor only"
+
+    protection_mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.PROTECT)
+
     # Google Safe Browsing monitoring. Chrome (and Firefox/Safari) paint their
     # red "deceptive site" page straight from this list, before the site loads —
     # so once a domain lands on it there's nothing to do in the page itself. The

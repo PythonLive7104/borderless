@@ -10,7 +10,7 @@ class EventSerializer(serializers.ModelSerializer):
     class Meta:
         model = TrafficEvent
         fields = ["id", "type", "visitor_ref", "ip", "country", "device", "browser", "os",
-                  "url", "referrer", "risk_score", "classification", "action", "tag",
+                  "url", "referrer", "risk_score", "classification", "action", "would_action", "tag",
                   "fingerprint", "fp_signals", "ja3", "ja4", "utm_campaign", "website_name",
                   # The risk signals, so the Click Log can say WHY a decision
                   # went the way it did. Without them a verified Googlebot shows

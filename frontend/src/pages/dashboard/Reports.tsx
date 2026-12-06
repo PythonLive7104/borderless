@@ -6,6 +6,7 @@ import NoData from "../../components/dashboard/NoData";
 import PageNote from "../../components/dashboard/PageNote";
 import WebsitePicker from "../../components/dashboard/WebsitePicker";
 import FunnelReport from "../../components/dashboard/FunnelReport";
+import WeeklyReportCard from "../../components/dashboard/WeeklyReportCard";
 
 const DIM_LABELS: Record<string, string> = {
   country: "Country", device: "Device", browser: "Browser", os: "OS",
@@ -39,6 +40,8 @@ export default function Reports() {
         {current && <WebsitePicker orgId={current.id} value={website} onChange={setWebsite} />}
         <RangeTabs value={range} onChange={setRange} />
       </div>
+
+      {current && <div className="mt-5"><WeeklyReportCard orgId={current.id} /></div>}
 
       {current && <div className="mt-5"><FunnelReport orgId={current.id} range={range} website={website} /></div>}
 

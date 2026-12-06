@@ -73,3 +73,21 @@ class NotifyQuota(models.Model):
     day = models.DateField(null=True, blank=True)
     day_used = models.BigIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class ReportDelivery(models.Model):
+    """One weekly report sent to one person for one workspace and week.
+
+    The unique key is what makes the weekly job safe to run twice, or to
+    re-run after a crash halfway through the batch: a recipient who already got
+    this week's report is skipped, so nobody is emailed twice.
+    """
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE,
+                                     related_name="report_deliveries")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE,
+                             related_name="report_deliveries")
+    period_end = models.DateField()
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("organization", "user", "period_end")

@@ -73,6 +73,7 @@ export default function WebsiteDetail() {
   const [verifyMsg, setVerifyMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [savingStrict, setSavingStrict] = useState(false);
+  const [savingMode, setSavingMode] = useState(false);
 
   async function load() { setSite(await websiteApi.get(Number(id))); }
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
@@ -93,6 +94,15 @@ export default function WebsiteDetail() {
       await websiteApi.update(site.id, { strict_mode: !site.strict_mode });
       await load();
     } finally { setSavingStrict(false); }
+  }
+
+  async function setMode(mode: "protect" | "monitor") {
+    if (!site || savingMode || site.protection_mode === mode) return;
+    setSavingMode(true);
+    try {
+      await websiteApi.update(site.id, { protection_mode: mode });
+      await load();
+    } finally { setSavingMode(false); }
   }
 
   async function verify() {
@@ -134,6 +144,29 @@ export default function WebsiteDetail() {
               </button>
             </div>
             <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed text-slate-200"><code>{site.snippet}</code></pre>
+          </div>
+
+          {/* Monitor-only: lets a customer check for false positives before any
+              visitor is actually blocked or redirected. */}
+          <div className="mt-4 rounded-xl border border-line bg-bg-soft p-4">
+            <div className="text-sm font-semibold">Protection mode</div>
+            <div className="mt-2 inline-flex rounded-lg border border-line bg-white p-0.5 text-sm" role="group" aria-label="Protection mode">
+              {(["monitor", "protect"] as const).map((m) => (
+                <button key={m} type="button" disabled={savingMode} onClick={() => setMode(m)}
+                  aria-pressed={site.protection_mode === m}
+                  className={`rounded-md px-3 py-1.5 font-semibold ${site.protection_mode === m ? "bg-brand text-white" : "text-fg-muted hover:text-fg"}`}>
+                  {m === "monitor" ? "Monitor only" : "Protect"}
+                </button>
+              ))}
+              {savingMode && <span className="ml-2 self-center pr-2 text-xs text-fg-muted">saving…</span>}
+            </div>
+            <p className="mt-2 text-xs text-fg-muted">
+              {site.protection_mode === "monitor"
+                ? <>Every visitor is let through. We still score them and record what your rules <em>would</em> have blocked or redirected, so you can check for false positives first.{" "}
+                    <strong>{site.would_block_7d.toLocaleString()}</strong> visitor{site.would_block_7d === 1 ? "" : "s"} would have been blocked or redirected in the last 7 days
+                    (<Link to="/dashboard/click-log" className="font-semibold underline">review them</Link>). Switch to Protect when you are happy.</>
+                : <>Your block and redirect rules are enforced. Switch to Monitor only to test rule changes without turning anyone away.</>}
+            </p>
           </div>
 
           {/* Strict mode. Matters most for a plain HTML page on a host that

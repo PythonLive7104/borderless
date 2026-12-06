@@ -111,6 +111,7 @@ export default function ClickLog() {
                     <td className="px-4 py-3"><ClassBadge value={e.classification} /></td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${actionTone[e.action] || "bg-bg-mute"}`}>{e.action}{e.tag ? `:${e.tag}` : ""}</span>
+                      {e.would_action && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold capitalize text-amber-800" title="Monitor-only site: this visitor was let through">would {e.would_action}</span>}
                       {(() => {
                         const o = overrideFor(e.signals);
                         return o ? (

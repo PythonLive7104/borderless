@@ -59,6 +59,7 @@ export const FOOTER_COLS = [
       { label: "Free tools", to: "/tools" },
       { label: "Ad budget calculator", to: "/tools/ad-budget-leakage-calculator" },
       { label: "Click fraud risk checker", to: "/tools/click-fraud-risk-checker" },
+      { label: "Traffic quality checker", to: "/tools/traffic-quality-checker" },
       { label: "Blog", to: "/blog" },
       { label: "Compare alternatives", to: "/compare" },
       { label: "vs ClickCease", to: "/compare/clickcease" },

@@ -83,6 +83,9 @@ class TrafficEvent(models.Model):
     signals = models.JSONField(default=list, blank=True)  # contributing risk signals
     action = models.CharField(max_length=8, default="allow")  # allow/review/block/tag
     tag = models.CharField(max_length=60, blank=True)
+    # Set only on a monitor-only website: the block/redirect the rules would have
+    # applied. `action` is "allow" in that case, because the visitor got through.
+    would_action = models.CharField(max_length=8, blank=True, default="")
     fingerprint = models.CharField(max_length=16, blank=True)
     fp_signals = models.JSONField(default=list, blank=True)  # client-side fingerprint flags
     ja3 = models.CharField(max_length=64, blank=True)  # TLS/JA3 fingerprint hash

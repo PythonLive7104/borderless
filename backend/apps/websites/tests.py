@@ -557,3 +557,45 @@ class VerifyShieldTest(TestCase):
         self._event("pageview")
         r = self.c.post(f"/api/websites/{self.site.id}/verify-shield/", {}, format="json")
         self.assertFalse(r.json()["active"])
+
+
+class ProtectionModeTest(TestCase):
+    """Monitor-only lets a customer test rules without turning anyone away."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="owner@mode.example", email="owner@mode.example", password="testpass123")
+        self.org = create_workspace(self.user, "Mode Co")
+        self.site = Website.objects.create(organization=self.org, name="m", domain="mode.example")
+        from rest_framework.test import APIClient
+        self.c = APIClient()
+        self.c.force_authenticate(user=self.user)
+
+    def test_existing_and_new_sites_enforce_by_default(self):
+        self.assertEqual(self.site.protection_mode, "protect")
+
+    def test_switching_mode_publishes_to_the_engine(self):
+        from unittest import mock
+        with mock.patch("apps.rules.sync._r") as r:
+            res = self.c.patch(f"/api/websites/{self.site.id}/", {"protection_mode": "monitor"}, format="json")
+            self.assertEqual(res.status_code, 200, res.content)
+            r.return_value.set.assert_called_with(f"mode:{self.site.tracking_id}", "monitor")
+            self.c.patch(f"/api/websites/{self.site.id}/", {"protection_mode": "protect"}, format="json")
+            r.return_value.delete.assert_called_with(f"mode:{self.site.tracking_id}")
+
+    def test_would_block_count_only_for_monitor_sites(self):
+        from apps.traffic.models import Visitor, Session, TrafficEvent
+        from apps.websites.serializers import WebsiteSerializer
+        v = Visitor.objects.create(website=self.site, visitor_id="v1")
+        s = Session.objects.create(website=self.site, visitor=v, session_id="s1")
+        for would in ("block", "redirect", ""):
+            TrafficEvent.objects.create(website=self.site, visitor=v, session=s,
+                                        would_action=would, created_at=timezone.now())
+        self.assertEqual(WebsiteSerializer(self.site).data["would_block_7d"], 0)
+        self.site.protection_mode = "monitor"
+        self.site.save()
+        self.assertEqual(WebsiteSerializer(self.site).data["would_block_7d"], 2)
+
+    def test_rejects_unknown_mode(self):
+        res = self.c.patch(f"/api/websites/{self.site.id}/", {"protection_mode": "yolo"}, format="json")
+        self.assertEqual(res.status_code, 400)

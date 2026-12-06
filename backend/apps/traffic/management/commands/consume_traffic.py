@@ -174,6 +174,7 @@ class Command(BaseCommand):
             signals=json.loads(f.get("signals", "[]") or "[]"),
             action=f.get("action", "allow") or "allow",
             tag=f.get("tag", ""),
+            would_action=(f.get("would_action", "") or "")[:8],
             fingerprint=f.get("fingerprint", ""),
             fp_signals=[x for x in (f.get("fp_flags", "") or "").split(",") if x],
             ja3=f.get("ja3", "") or "",

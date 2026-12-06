@@ -27,6 +27,7 @@ import ForAgencies from "./pages/marketing/ForAgencies";
 import Tools from "./pages/marketing/Tools";
 import LeakageCalculator from "./pages/marketing/LeakageCalculator";
 import FraudRiskChecker from "./pages/marketing/FraudRiskChecker";
+import TrafficQualityChecker from "./pages/marketing/TrafficQualityChecker";
 // Auth + app + admin are lazy (behind login, no SEO, keeps first load small).
 const Login = lazy(() => import("./pages/auth/Login"));
 const Signup = lazy(() => import("./pages/auth/Signup"));
@@ -88,6 +89,7 @@ export default function AppRoutes() {
           <Route path="/tools" element={<Tools />} />
           <Route path="/tools/ad-budget-leakage-calculator" element={<LeakageCalculator />} />
           <Route path="/tools/click-fraud-risk-checker" element={<FraudRiskChecker />} />
+          <Route path="/tools/traffic-quality-checker" element={<TrafficQualityChecker />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/compare/:slug" element={<CompareDetail />} />
           <Route path="/blog" element={<Blog />} />
