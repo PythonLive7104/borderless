@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTour } from "../../context/TourContext";
-import { authApi, type NotificationPrefs } from "../../lib/api";
+import { authApi, type NotificationPrefs, type NotificationToggle } from "../../lib/api";
 import Button from "../../components/ui/Button";
 import Field from "../../components/auth/Field";
 import PageNote from "../../components/dashboard/PageNote";
@@ -18,9 +18,9 @@ const LANGUAGES: [string, string][] = [
   ["en", "English"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"],
   ["pt", "Português"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
 ];
-const PREF_META: Record<keyof NotificationPrefs, { label: string; desc: string }> = {
+const PREF_META: Record<NotificationToggle, { label: string; desc: string }> = {
   email: { label: "Email notifications", desc: "Master switch for all account emails." },
-  high_risk: { label: "High-risk traffic alerts", desc: "Get notified when bot or fraud spikes are detected." },
+  high_risk: { label: "High-risk traffic alerts", desc: "Emails and in-app alerts when flagged traffic suddenly jumps, quality drops, or one IP produces many flagged visits." },
   usage: { label: "Usage limit alerts", desc: "Warnings at 70%, 85% and 100% of your monthly events." },
   conversions: { label: "Conversion alerts", desc: "A note each time a conversion is recorded." },
   weekly_report: { label: "Weekly traffic report", desc: "A Monday summary of traffic quality, flagged visits and what to do next." },
@@ -211,7 +211,7 @@ function NotificationsTab({ onSaved }: { onSaved: () => void }) {
     <div className="card shadow-soft p-6">
       <h3 className="font-bold">Email me about…</h3>
       <div className="mt-2">
-        {(Object.keys(PREF_META) as (keyof NotificationPrefs)[]).map((k) => (
+        {(Object.keys(PREF_META) as NotificationToggle[]).map((k) => (
           <Row key={k} title={PREF_META[k].label} desc={PREF_META[k].desc}>
             <div className="flex sm:justify-end">
               <button type="button" onClick={() => setPrefs({ ...prefs, [k]: !prefs[k] })}
@@ -222,6 +222,14 @@ function NotificationsTab({ onSaved }: { onSaved: () => void }) {
           </Row>
         ))}
       </div>
+      <Row title="Alert email frequency" desc="Alerts always appear in the bell. This limits how often they are also emailed to you.">
+        <select value={prefs.alert_frequency || "immediate"} disabled={!prefs.high_risk}
+          onChange={(e) => setPrefs({ ...prefs, alert_frequency: e.target.value as "immediate" | "daily" })}
+          className="rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand disabled:opacity-50">
+          <option value="immediate">As they happen (at most hourly)</option>
+          <option value="daily">At most once a day</option>
+        </select>
+      </Row>
       <div className="mt-5"><Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save preferences"}</Button></div>
     </div>
   );

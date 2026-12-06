@@ -91,3 +91,39 @@ class ReportDelivery(models.Model):
 
     class Meta:
         unique_together = ("organization", "user", "period_end")
+
+
+class TrafficAlert(models.Model):
+    """A detected traffic anomaly for a workspace.
+
+    The row is both the record shown in history and the cooldown: before raising
+    an alert we look for the same (organization, kind, key) inside its cooldown,
+    so a spike that lasts six hours produces one alert, not twenty-four.
+    """
+    SPIKE = "suspicious_spike"
+    QUALITY = "quality_drop"
+    IP = "high_risk_ip"
+    KINDS = [(SPIKE, "Suspicious traffic spike"), (QUALITY, "Traffic quality drop"),
+             (IP, "High-risk IP activity")]
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="traffic_alerts")
+    kind = models.CharField(max_length=24, choices=KINDS)
+    key = models.CharField(max_length=64, blank=True, default="")   # e.g. the IP, for per-IP cooldowns
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    details = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["organization", "kind", "key", "created_at"])]
+
+
+class AlertEmail(models.Model):
+    """That an alert email went to a person. Drives the per-person frequency limit."""
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="alert_emails")
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="alert_emails")
+    sent_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "organization", "sent_at"])]

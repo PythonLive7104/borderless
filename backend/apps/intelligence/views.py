@@ -207,10 +207,12 @@ class ReportUnsubscribeView(views.APIView):
             return _html_page("That link didn't work",
                               "We couldn't read that link. Sign in and turn the weekly report off under "
                               "Settings &rarr; Notifications, or reply to the email and we will do it.", status=400)
+        pref = wr.read_pref(token)
         prefs = dict(user.notification_prefs or {})
-        prefs[wr.PREF_KEY] = False
+        prefs[pref] = False
         user.notification_prefs = prefs
         user.save(update_fields=["notification_prefs"])
+        what = "traffic alert emails" if pref == "high_risk" else "the weekly traffic report"
         return _html_page("You're unsubscribed",
-                          "You won't get the weekly traffic report any more. Other account emails are unchanged, "
+                          f"You won't get {what} any more. Other account emails are unchanged, "
                           "and you can turn this back on in Settings.")

@@ -112,6 +112,7 @@ Celery was removed to save RAM, so these run from host cron:
 45 4 * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py enforce_private_domains
 0 */6 * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py check_safebrowsing
 0 8 * * 1   docker compose -f docker-compose.prod.yml exec -T backend python manage.py send_weekly_reports
+*/15 * * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py check_traffic_alerts
 ```
 
 `send_weekly_reports` emails each workspace member the last 7 full UTC days of
@@ -121,6 +122,13 @@ It skips locked workspaces, weeks with no traffic and anyone who opted out
 (Settings → Notifications, or the one-click link in the email). On first deploy
 run it with `--dry-run` to see the recipient list. It uses the same
 `DEFAULT_FROM_EMAIL`/SMTP settings as every other email.
+
+`check_traffic_alerts` looks for a sudden jump in flagged visits (vs the
+workspace's own hourly norm), a 24-hour traffic-quality drop, and single IPs
+producing many flagged visits. Alerts go to the in-app bell and by email to
+members with "High-risk traffic alerts" on, limited by each person's frequency
+setting; each alert has a 6-24h cooldown. It is a no-op for workspaces with no
+traffic in the last hour. Try `--dry-run` first to see what it would raise.
 
 `reconcile_payments` is the safety net under the payment webhook. It asks Bachs
 about any checkout still marked pending and activates the plan if the money

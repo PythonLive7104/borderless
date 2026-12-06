@@ -151,7 +151,8 @@ export const http = {
 };
 
 // ---- typed auth calls ----
-export interface NotificationPrefs { email: boolean; high_risk: boolean; usage: boolean; conversions: boolean; weekly_report: boolean; }
+export interface NotificationPrefs { email: boolean; high_risk: boolean; usage: boolean; conversions: boolean; weekly_report: boolean; alert_frequency?: "immediate" | "daily"; }
+export type NotificationToggle = Exclude<keyof NotificationPrefs, "alert_frequency">;
 export interface User { id: number; email: string; first_name: string; last_name: string; is_verified: boolean; is_staff: boolean; timezone: string; language: string; notification_prefs: NotificationPrefs; }
 
 // ---- referrals ----

@@ -129,20 +129,37 @@ def build_report(organization_id, start=None, end=None) -> dict:
 
 # ---- unsubscribe --------------------------------------------------------
 
-def make_token(user) -> str:
-    return signing.dumps({"u": user.pk}, salt=SALT)
+#: Preferences an unsubscribe link may switch off. A whitelist, so a token can
+#: never be made to flip some other setting.
+UNSUBSCRIBABLE = ("weekly_report", "high_risk")
 
 
-def read_token(token: str):
-    """User id, or None. No max_age: a stale opt-out link must still work."""
+def make_token(user, pref=PREF_KEY) -> str:
+    return signing.dumps({"u": user.pk, "p": pref}, salt=SALT)
+
+
+def _load(token: str):
     try:
-        return signing.loads(token, salt=SALT).get("u")
+        return signing.loads(token, salt=SALT)
     except signing.BadSignature:
         return None
 
 
-def unsubscribe_url(user) -> str:
-    return f"{_front()}/api/v1/reports/unsubscribe/?{TOKEN_KEY}={make_token(user)}"
+def read_token(token: str):
+    """User id, or None. No max_age: a stale opt-out link must still work."""
+    data = _load(token)
+    return data.get("u") if data else None
+
+
+def read_pref(token: str) -> str:
+    """Which preference the link switches off. Links sent before alerts existed
+    carry none and meant the weekly report."""
+    p = (_load(token) or {}).get("p", PREF_KEY)
+    return p if p in UNSUBSCRIBABLE else PREF_KEY
+
+
+def unsubscribe_url(user, pref=PREF_KEY) -> str:
+    return f"{_front()}/api/v1/reports/unsubscribe/?{TOKEN_KEY}={make_token(user, pref)}"
 
 
 def wants_report(user) -> bool:
