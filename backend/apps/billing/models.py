@@ -155,6 +155,13 @@ class Subscription(models.Model):
     # card) pays for the next period shortly before access runs out, if the
     # balance covers it in full. Left off, nothing ever renews by itself.
     auto_renew = models.BooleanField(default=False)
+    # Access that was GIVEN, not bought: granted by staff (grant_plan, the staff
+    # change-plan route) rather than paid for. Nothing else distinguishes a comp
+    # from a purchase, because a card payment leaves no durable row of its own.
+    # Excluded from every customer count we publish. Cleared automatically the
+    # moment real money arrives (see views._activate), so a comped workspace that
+    # later pays becomes an ordinary customer.
+    comped = models.BooleanField(default=False, db_index=True)
     # The access deadline we last emailed an "expired" notice for. Keyed on the
     # deadline rather than a flag so renewing and later lapsing again sends a
     # fresh notice, while the hourly job can never send the same one twice.

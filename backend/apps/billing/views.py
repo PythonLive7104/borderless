@@ -78,8 +78,9 @@ class ChangePlanView(views.APIView):
             return Response({"detail": "Interval must be 'weekly', 'monthly' or 'yearly'."}, status=400)
         sub = _get_subscription(org_id)
         sub.start_period(plan, interval)  # rollover-aware; staff comp, no payment taken
+        sub.comped = True         # given, not bought: never counted as a customer
         sub.save(update_fields=["plan", "status", "interval", "period_start", "period_end",
-                                "pending_plan_slug", "pending_interval"])
+                                "pending_plan_slug", "pending_interval", "comped"])
         return Response(SubscriptionSerializer(sub).data)
 
 
@@ -219,8 +220,10 @@ def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
     code = promo or sub.pending_promo
     mult = promo_mod.period_multiplier(code, plan.slug)
     sub.start_period(plan, interval, period_multiplier=mult)  # rolls unused days over
+    if paid_ref:
+        sub.comped = False      # real money arrived: no longer a comp
     sub.save(update_fields=["plan", "status", "interval", "period_start", "period_end",
-                            "pending_plan_slug", "pending_interval", "pending_promo"])
+                            "pending_plan_slug", "pending_interval", "pending_promo", "comped"])
     # Put the engine keys back immediately — a renewal shouldn't wait for the
     # hourly enforce_access run to start protecting traffic again.
     restore_org(sub.organization_id)

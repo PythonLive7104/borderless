@@ -16,8 +16,19 @@ class PlanAdmin(admin.ModelAdmin):
 
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
-    list_display = ("organization", "plan", "status", "period_start")
-    list_filter = ("status",)
+    list_display = ("organization", "plan", "status", "comped", "period_start", "period_end")
+    list_filter = ("status", "comped")
+    actions = ("mark_comped", "mark_paid")
+
+    @admin.action(description="Mark as comped (given free, not counted as a customer)")
+    def mark_comped(self, request, queryset):
+        n = queryset.update(comped=True)
+        self.message_user(request, f"Marked {n} subscription(s) as comped.")
+
+    @admin.action(description="Mark as paid (really paid; counted as a customer)")
+    def mark_paid(self, request, queryset):
+        n = queryset.update(comped=False)
+        self.message_user(request, f"Marked {n} subscription(s) as paid.")
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "organization":

@@ -29,6 +29,9 @@ class Command(BaseCommand):
                             help="Plan slug: basic | plus | pro.")
         parser.add_argument("--interval", choices=["weekly", "monthly"], default=None,
                             help="Billing interval to grant (default: keep what they're on).")
+        parser.add_argument("--paid", action="store_true",
+                            help="The customer really paid you outside checkout (bank transfer, etc.). "
+                                 "Without this the grant is recorded as a comp and is not counted as a customer.")
         parser.add_argument("--days", type=int, default=None,
                             help="Override the access window length (default: the plan's 7-day period).")
 
@@ -48,8 +51,9 @@ class Command(BaseCommand):
         sub.start_period(plan, opts["interval"])   # ACTIVE + a real future period_end
         if opts["days"]:
             sub.period_end = timezone.now() + timedelta(days=opts["days"])
+        sub.comped = not opts["paid"]
         sub.save(update_fields=["plan", "status", "interval", "period_start", "period_end",
-                                "pending_plan_slug", "pending_interval"])
+                                "pending_plan_slug", "pending_interval", "comped"])
 
         # Republish rules/site/apikey/shortlink keys so the engine starts
         # protecting and redirecting again straight away.
@@ -58,4 +62,5 @@ class Command(BaseCommand):
         state = sub.access_state()
         self.stdout.write(self.style.SUCCESS(
             f"[{org.slug}] {plan.name} ({sub.interval}) active until {sub.period_end:%Y-%m-%d %H:%M} UTC "
-            f"— locked={state['locked']} ({state['reason']}), {state['days_left']} day(s) left."))
+            f"— locked={state['locked']} ({state['reason']}), {state['days_left']} day(s) left. "
+            f"{'Counted as a customer (--paid).' if opts['paid'] else 'Recorded as a comp: not counted as a customer.'}"))

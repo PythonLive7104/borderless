@@ -8,15 +8,17 @@ defensible:
     lapse after 7 days, so "currently active" is always far below the number of
     people who bought. The wording on the site says exactly that: "customers
     have paid for", never "paying subscribers".
-  * Trials never count. Staff-owned workspaces never count.
+  * Trials never count. Staff-owned workspaces never count. Neither do comps:
+    plans staff gave away are flagged `comped` and excluded.
   * It is rounded DOWN to the nearest ten, so the page can only under-state.
     Below ten it is withheld: "3+ customers" is a negative.
   * It is OFF until PUBLIC_CUSTOMER_COUNT=1 is set. See the limit below.
 
 Known limit, and the reason for the switch: this reads subscription status. A
 card payment leaves no durable per-payment row (the checkout session id is
-cleared once the plan activates), and a plan an admin granted by hand
-(`grant_plan`) looks the same as a bought one. So the figure is an UPPER BOUND.
+cleared once the plan activates). Comps made from now on are flagged
+automatically, but grants made BEFORE the `comped` flag existed must be marked
+once with `manage.py mark_comped`. Until then the figure is an UPPER BOUND.
 Compare `manage.py paying_count` against the Bachs dashboard, then enable it.
 """
 from django.conf import settings
@@ -29,7 +31,7 @@ FLOOR = 10  # withhold below this
 
 
 def _non_staff(qs):
-    return (qs.filter(plan__price__gt=0)
+    return (qs.filter(plan__price__gt=0, comped=False)
             .exclude(organization__owner__is_staff=True)
             .exclude(organization__owner__is_superuser=True))
 

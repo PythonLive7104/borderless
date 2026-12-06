@@ -98,3 +98,67 @@ class ChangePlanIsStaffOnlyTest(TestCase):
                    {"organization": staff_org.id, "plan": "pro", "interval": "monthly"}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(Subscription.objects.get(organization=staff_org).status, "active")
+
+
+class CompedFlagTest(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_comps_are_not_counted_as_customers(self):
+        customer()
+        s = customer()
+        s.comped = True
+        s.save()
+        self.assertEqual(public_stats.ever_paid_raw(), 1)
+        self.assertEqual(public_stats.currently_active_raw(), 1)
+
+    def test_grant_plan_records_a_comp_unless_it_was_really_paid(self):
+        from django.core.management import call_command
+        from io import StringIO
+        s = customer(status="trialing")
+        call_command("grant_plan", "--org", str(s.organization_id), "--plan", "pro", stdout=StringIO())
+        s.refresh_from_db()
+        self.assertEqual((s.status, s.comped), ("active", True))
+        s2 = customer(status="trialing")
+        call_command("grant_plan", "--org", str(s2.organization_id), "--plan", "pro", "--paid", stdout=StringIO())
+        s2.refresh_from_db()
+        self.assertEqual((s2.status, s2.comped), ("active", False))
+
+    def test_staff_change_plan_route_records_a_comp(self):
+        staff = get_user_model().objects.create_user(
+            username="st2@s.example", email="st2@s.example", password="x12345678", is_staff=True)
+        org = create_workspace(staff, "Staff WS 2")
+        c = APIClient()
+        c.force_authenticate(staff)
+        c.post("/api/billing/subscription/change/", {"organization": org.id, "plan": "pro"}, format="json")
+        self.assertTrue(Subscription.objects.get(organization=org).comped)
+
+    def test_a_real_payment_clears_the_comp(self):
+        from apps.billing.views import _activate
+        s = customer()
+        s.comped = True
+        s.save()
+        _activate(s, s.plan, "monthly")                       # no paid_ref: still a comp
+        s.refresh_from_db()
+        self.assertTrue(s.comped)
+        _activate(s, s.plan, "monthly", paid_ref="pay_123")   # real money
+        s.refresh_from_db()
+        self.assertFalse(s.comped)
+
+    def test_mark_comped_command(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from io import StringIO
+        s = customer()
+        email = s.organization.owner.email
+        call_command("mark_comped", email, "--dry-run", stdout=StringIO())
+        s.refresh_from_db()
+        self.assertFalse(s.comped)
+        call_command("mark_comped", email.upper(), stdout=StringIO())
+        s.refresh_from_db()
+        self.assertTrue(s.comped)
+        call_command("mark_comped", str(s.organization_id), "--unmark", stdout=StringIO())
+        s.refresh_from_db()
+        self.assertFalse(s.comped)
+        with self.assertRaises(CommandError):
+            call_command("mark_comped", "nobody@nowhere.example", stdout=StringIO())
