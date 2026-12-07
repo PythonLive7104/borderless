@@ -703,9 +703,8 @@ export default function Links() {
         </div>
         {canManage && serviceUp && (
           <div className="flex flex-col items-end gap-1">
-            <Button onClick={openCreate} disabled={atCap}
-              variant={linkEnabled ? "primary" : "outline"}>
-              {linkEnabled ? "+ New redirect" : "🔒 New redirect"}
+            <Button onClick={openCreate} disabled={atCap}>
+              + New redirect
             </Button>
             {atCap && (
               <span className="max-w-full text-right text-xs text-fg-muted">
