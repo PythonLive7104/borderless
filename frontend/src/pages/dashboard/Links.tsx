@@ -606,7 +606,11 @@ export default function Links() {
   }
 
   async function save(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); setBusy(true);
+    e.preventDefault();
+    // Unpaid visitors can open and fill in the form to see how it works; saving
+    // is what needs a plan. (The server enforces this too.)
+    if (!linkEnabled) { explainLocked(); return; }
+    setErr(""); setBusy(true);
     const payload = {
       destination_url: form.destination_url,
       title: form.title || "",
@@ -699,7 +703,7 @@ export default function Links() {
         </div>
         {canManage && serviceUp && (
           <div className="flex flex-col items-end gap-1">
-            <Button onClick={linkEnabled ? openCreate : explainLocked} disabled={atCap}
+            <Button onClick={openCreate} disabled={atCap}
               variant={linkEnabled ? "primary" : "outline"}>
               {linkEnabled ? "+ New redirect" : "🔒 New redirect"}
             </Button>
@@ -1105,9 +1109,18 @@ export default function Links() {
           </label>
 
           {err && <div className="rounded-lg bg-danger/5 px-3 py-2 text-sm text-red-600">{err}</div>}
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? "Saving…" : editing ? "Save changes" : "Create redirect"}
-          </Button>
+          {linkEnabled || editing ? (
+            <Button type="submit" className="w-full" disabled={busy}>
+              {busy ? "Saving…" : editing ? "Save changes" : "Create redirect"}
+            </Button>
+          ) : (
+            <>
+              <Button type="button" variant="outline" className="w-full" onClick={explainLocked}>
+                🔒 Create redirect
+              </Button>
+              <p className="text-center text-xs text-fg-dim">Looking around is free. Saving a redirect needs a paid plan.</p>
+            </>
+          )}
         </form>
       </Modal>
     </div>
