@@ -413,3 +413,45 @@ class BtcPayment(models.Model):
         what = self.plan_id if self.kind == self.Kind.PLAN else (
             self.pd_requested_host or "private domain")
         return f"BTC ${self.amount_usd} {what} ({self.status})"
+
+
+class PaymentRecord(models.Model):
+    """One row per payment that really changed hands and granted access.
+
+    Written by views._activate at the moment a paid activation succeeds (the
+    Bachs webhook, the settle-on-return poll, or a confirmed BTC payment).
+    Before this existed a card payment left no durable row of its own, so there
+    was nothing to issue a receipt or proof of fulfilment from.
+
+    Never written for comps, wallet-credit renewals or the free tier: those
+    carry no paid_ref, because no money reached the gateway.
+
+    Rows can also be added by hand in admin for payments made before this
+    existed, typed from the gateway's own dashboard. Amount and date should
+    come from there, not be estimated.
+    """
+    class Provider(models.TextChoices):
+        BACHS = "bachs", "Bachs"
+        BTC = "btc", "Bitcoin"
+        OTHER = "other", "Other"
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="payment_records")
+    provider = models.CharField(max_length=10, choices=Provider.choices, default=Provider.BACHS)
+    # The gateway's id for this payment (Bachs checkout session, "btc:<id>").
+    reference = models.CharField(max_length=160, unique=True)
+    plan_name = models.CharField(max_length=80)
+    interval = models.CharField(max_length=10, choices=Interval.choices, default=Interval.WEEKLY)
+    amount_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    paid_at = models.DateTimeField(default=timezone.now, db_index=True)
+    # The access this payment bought, as granted.
+    access_start = models.DateTimeField(null=True, blank=True)
+    access_end = models.DateTimeField(null=True, blank=True)
+    promo_code = models.CharField(max_length=40, blank=True)
+    notes = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-paid_at"]
+
+    def __str__(self):
+        return f"{self.organization} · {self.plan_name} · ${self.amount_usd} · {self.paid_at:%Y-%m-%d}"

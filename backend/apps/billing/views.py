@@ -230,6 +230,8 @@ def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
     _notify_activation(sub, plan)
 
     if paid_ref:
+        from apps.billing.payments import record_payment
+        record_payment(sub, plan, interval, paid_ref, promo=code)
         _award_referral(sub, plan, interval, paid_ref)
 
 
