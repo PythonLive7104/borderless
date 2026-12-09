@@ -84,3 +84,40 @@ class AdminDownloadTest(TestCase):
         r = c.post("/admin/billing/paymentrecord/", {
             "action": "download_proof", "_selected_action": [p.pk for p in PaymentRecord.objects.all()]})
         self.assertEqual(r["Content-Type"], "application/zip")
+
+
+class DomainProofTest(TestCase):
+    def setUp(self):
+        from apps.links.models import PrivateDomainPurchase, ShortDomain
+        self.P = PrivateDomainPurchase
+        self.org = create_workspace(_user("o3@p.example"), "Acme")
+        self.dom = ShortDomain.objects.create(host="trynb.example", organization=self.org, is_shared=False,
+                                              private_until=timezone.now() + timedelta(days=365))
+        self.admin = _user("root3@p.example", is_staff=True, is_superuser=True)
+
+    def _purchase(self, status, domain=True):
+        return self.P.objects.create(organization=self.org, amount=15, status=status,
+                                     domain=self.dom if domain else None,
+                                     paid_at=timezone.now(), fulfilled_at=timezone.now())
+
+    def test_delivered_order_produces_a_pdf(self):
+        from apps.billing.proof import build_domain_pdf
+        pdf = build_domain_pdf(self._purchase(self.P.Status.FULFILLED))
+        self.assertTrue(pdf.startswith(b"%PDF"))
+
+    def test_undelivered_or_refunded_orders_are_refused(self):
+        from apps.billing.proof import NotFulfilled, build_domain_pdf
+        for st in (self.P.Status.PAID, self.P.Status.REFUNDED, self.P.Status.PENDING):
+            with self.assertRaises(NotFulfilled):
+                build_domain_pdf(self._purchase(st, domain=False))
+
+    def test_admin_action_downloads_for_delivered_only(self):
+        ok = self._purchase(self.P.Status.FULFILLED)
+        bad = self._purchase(self.P.Status.PAID, domain=False)
+        c = APIClient(); c.force_login(self.admin)
+        r = c.post("/admin/links/privatedomainpurchase/", {
+            "action": "download_proof", "_selected_action": [ok.pk]})
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        r = c.post("/admin/links/privatedomainpurchase/", {
+            "action": "download_proof", "_selected_action": [bad.pk]}, follow=False)
+        self.assertNotEqual(r.get("Content-Type"), "application/pdf")

@@ -34,12 +34,9 @@ def usage_evidence(record):
     return {"sites": sites, "events": ev.count(), "last_event": last}
 
 
-def build_pdf(record) -> bytes:
-    org = record.organization
-    owner = getattr(org, "owner", None)
+def _render(title, ref, sections, footer) -> bytes:
+    """Shared one-page layout. `sections` is [(heading, rows | paragraph_text)]."""
     merchant = getattr(settings, "COMPANY_LEGAL_NAME", "") or "TryNoBot"
-    u = usage_evidence(record)
-
     ss = getSampleStyleSheet()
     h1 = ParagraphStyle("h1", parent=ss["Heading1"], fontSize=18, spaceAfter=2)
     sub = ParagraphStyle("sub", parent=ss["Normal"], textColor=colors.HexColor("#555555"), fontSize=9.5)
@@ -57,14 +54,28 @@ def build_pdf(record) -> bytes:
         ]))
         return t
 
-    interval = record.get_interval_display().lower()
-    story = [
-        Paragraph("Proof of fulfilment", h1),
-        Paragraph(f"{merchant} · {settings.FRONTEND_URL}", sub),
-        Paragraph(f"Generated {_fmt(timezone.now())}", sub),
+    story = [Paragraph(title, h1),
+             Paragraph(f"{merchant} · {settings.FRONTEND_URL}", sub),
+             Paragraph(f"Generated {_fmt(timezone.now())}", sub)]
+    for heading, body in sections:
+        story.append(Paragraph(heading, h2))
+        story.append(Paragraph(body, cell) if isinstance(body, str) else table(body))
+    story += [Spacer(1, 10), Paragraph(footer, small)]
+    buf = BytesIO()
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
+                      topMargin=18 * mm, bottomMargin=18 * mm,
+                      title=f"{title} {ref}", author=merchant).build(story)
+    return buf.getvalue()
 
-        Paragraph("Payment", h2),
-        table([
+
+def build_pdf(record) -> bytes:
+    """Subscription payment."""
+    org = record.organization
+    owner = getattr(org, "owner", None)
+    u = usage_evidence(record)
+    interval = record.get_interval_display().lower()
+    return _render("Proof of fulfilment", record.reference, [
+        ("Payment", [
             ("Payment reference", record.reference),
             ("Payment method", record.get_provider_display()),
             ("Amount", f"${record.amount_usd} USD"),
@@ -72,40 +83,68 @@ def build_pdf(record) -> bytes:
             ("Product", f"{record.plan_name} plan, {interval} access"),
             *([("Promo code", record.promo_code)] if record.promo_code else []),
         ]),
-
-        Paragraph("Customer", h2),
-        table([
+        ("Customer", [
             ("Workspace", org.name),
             ("Account email", getattr(owner, "email", "—")),
             ("Workspace created", _fmt(getattr(org, "created_at", None))),
         ]),
-
-        Paragraph("Service delivered", h2),
-        Paragraph(
-            "TryNoBot is an online traffic-quality service. The purchase is digital access to the "
-            "software for a fixed period; nothing is shipped. Access is granted automatically when "
-            "the payment is confirmed.", cell),
-        Spacer(1, 4),
-        table([
+        ("Service delivered",
+         "TryNoBot is an online traffic-quality service. The purchase is digital access to the "
+         "software for a fixed period; nothing is shipped. Access is granted automatically when "
+         "the payment is confirmed."),
+        ("Access", [
             ("Access granted from", _fmt(record.access_start)),
             ("Access valid until", _fmt(record.access_end)),
             ("Plan activated", f"{record.plan_name} ({interval})"),
         ]),
-
-        Paragraph("Evidence the service was used", h2),
-        table([
+        ("Evidence the service was used", [
             ("Websites in the workspace", u["sites"]),
             ("Traffic events recorded during this access period", f"{u['events']:,}"),
             ("Most recent event recorded", _fmt(u["last_event"])),
         ]),
-        Spacer(1, 10),
-        Paragraph(
-            "Figures above are counted from the platform's own records at the time this document was "
-            "generated. A count of zero means the customer had not yet sent traffic, not that access "
-            "was withheld.", small),
-    ]
-    buf = BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm,
-                      topMargin=18 * mm, bottomMargin=18 * mm,
-                      title=f"Proof of fulfilment {record.reference}", author=merchant).build(story)
-    return buf.getvalue()
+    ], "Figures above are counted from the platform's own records at the time this document was "
+       "generated. A count of zero means the customer had not yet sent traffic, not that access "
+       "was withheld.")
+
+
+class NotFulfilled(Exception):
+    """Raised when asked for proof of delivery of something not delivered."""
+
+
+def build_domain_pdf(purchase) -> bytes:
+    """Private-domain purchase. Only for orders that were paid AND delivered:
+    a proof of fulfilment for an undelivered or refunded order would be false."""
+    from apps.links.models import PrivateDomainPurchase as P
+    if purchase.status != P.Status.FULFILLED or not purchase.domain_id:
+        raise NotFulfilled(f"Order {purchase.pk} is {purchase.get_status_display().lower()}, not delivered.")
+    org = purchase.organization
+    owner = getattr(org, "owner", None)
+    d = purchase.domain
+    links = d.links.count() if hasattr(d, "links") else 0
+    wallet = "wallet" in (purchase.note or "").lower()
+    renewal = bool(purchase.renew_domain_id)
+    return _render("Proof of fulfilment", f"domain-order-{purchase.pk}", [
+        ("Payment", [
+            ("Order number", purchase.pk),
+            ("Payment reference", purchase.bachs_session_id or "—"),
+            ("Paid with", "Account credit (wallet)" if wallet else "Card / checkout (Bachs)"),
+            ("Amount", f"${purchase.amount} USD"),
+            ("Paid on", _fmt(purchase.paid_at)),
+            ("Product", "Private short domain, renewal" if renewal else "Private short domain, exclusive use"),
+        ]),
+        ("Customer", [
+            ("Workspace", org.name),
+            ("Account email", getattr(owner, "email", "—")),
+        ]),
+        ("Service delivered",
+         "A private short domain is a hostname assigned for the exclusive use of one workspace, "
+         "used to host that workspace's redirect links. It is a rental of exclusive use, not a "
+         "transfer of domain registration. Nothing is shipped."),
+        ("Delivery", [
+            ("Domain assigned", d.host),
+            ("Assigned on", _fmt(purchase.fulfilled_at)),
+            ("Exclusive use paid through", _fmt(d.private_until)),
+            ("Redirect links on this domain", links),
+        ]),
+    ], "Figures above are read from the platform's own records at the time this document was "
+       "generated.")

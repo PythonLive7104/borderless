@@ -381,7 +381,37 @@ class PrivateDomainPurchaseAdmin(admin.ModelAdmin):
     search_fields = ("requested_host", "organization__name", "organization__slug",
                      "bachs_session_id")
     readonly_fields = ("bachs_session_id", "paid_at", "fulfilled_at", "created_at")
-    actions = ("refund_to_wallet", "fulfil_now")
+    actions = ("refund_to_wallet", "fulfil_now", "download_proof")
+
+    @admin.action(description="Download proof of fulfilment (PDF, or ZIP if several)")
+    def download_proof(self, request, queryset):
+        """Only delivered orders: proof of delivery for an unassigned or refunded
+        order would be false, so those are skipped and named."""
+        import io
+        import zipfile
+        from django.http import HttpResponse
+        from apps.billing.proof import NotFulfilled, build_domain_pdf
+        files, skipped = [], []
+        for p in queryset.select_related("organization", "domain", "renew_domain")[:200]:
+            try:
+                files.append((p, build_domain_pdf(p)))
+            except NotFulfilled:
+                skipped.append(str(p.pk))
+        if skipped:
+            self.message_user(request, "Skipped (not delivered, or refunded): order "
+                              + ", ".join(skipped), level="WARNING")
+        if not files:
+            return None
+        if len(files) == 1:
+            p, pdf = files[0]
+            return HttpResponse(pdf, content_type="application/pdf", headers={
+                "Content-Disposition": f'attachment; filename="proof-domain-order-{p.pk}.pdf"'})
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for p, pdf in files:
+                z.writestr(f"proof-domain-order-{p.pk}.pdf", pdf)
+        return HttpResponse(buf.getvalue(), content_type="application/zip", headers={
+            "Content-Disposition": 'attachment; filename="proofs-domain-orders.zip"'})
 
     @admin.display(description="Wanted")
     def wanted(self, obj):
