@@ -4,7 +4,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from apps.integrations.views import PublicConversionView
 from apps.intelligence.views import BotCheckView, BotCheckLeadView, UnsubscribeView, ReportUnsubscribeView
 from apps.notifications.ingest import NotifyIngestView
-from apps.links.views import AbuseReportView, TLSAllowedView
+from apps.links.views import AbuseReportView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -29,7 +29,6 @@ urlpatterns = [
     path("api/v1/reports/unsubscribe/", ReportUnsubscribeView.as_view()),  # weekly report opt-out
     path("api/v1/notify/<str:key>/", NotifyIngestView.as_view()),  # ntfy-style publish
     path("api/v1/abuse/", AbuseReportView.as_view()),
-    path("api/v1/tls-allowed/", TLSAllowedView.as_view()),  # on-demand TLS ask (Caddy)
     path("api/telegram/", include("apps.telegrambot.urls")),
     path("api/v1/", include("apps.support.urls")),  # public contact form
     path("api/notifications/", include("apps.notifications.urls")),

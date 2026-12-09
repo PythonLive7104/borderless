@@ -9,10 +9,8 @@
  *
  * Keep this honest against the backend. Detection features are NOT gated by
  * plan — tiers differ on caps (ad clicks, redirects, sites, retention, team)
- * and on support. Bring-your-own-domain is included on every PAID tier
- * (link_shortener_enabled() in billing/models.py) — it's what makes redirects
- * deliverable in email, so it isn't held back for the top tier. What stays
- * Pro-only is the UNCAPPED redirect allowance on a BYOD domain (is_pro()).
+ * and on support. There is no bring-your-own-domain feature: redirects run on
+ * the shared pool or a private domain we rent (private domains are Pro-only).
  */
 
 /** Included on every paid tier. */
@@ -25,7 +23,6 @@ export const PLAN_BASE: string[] = [
   "Cross-surface bot memory — caught once, flagged everywhere",
   "Filtering funnel & campaign analytics",
   "IP allow / deny rules",
-  "Bring your own domain — the reliable way to send redirect links in email",
 ];
 
 /** What each tier adds on top of the one below it. */
@@ -39,7 +36,6 @@ export const PLAN_ADD: Record<string, string[]> = {
   pro: [
     "Highest ad-click, redirect & antibot-site limits",
     "Longest data retention",
-    "Unlimited redirects on your own domain — no per-domain cap",
     "Private domains available",
     "Dedicated support",
   ],

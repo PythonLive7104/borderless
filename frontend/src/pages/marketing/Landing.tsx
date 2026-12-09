@@ -30,7 +30,7 @@ const REVIEW_NODES = reviews(
 const OFFERS = [
   { name: "Basic", price: 69, duration: "P1M", description: "Full detection engine, 10,000 ad clicks, 10 sites" },
   { name: "Plus", price: 119, duration: "P1M", description: "50,000 ad clicks, 20 sites, longer retention" },
-  { name: "Pro", price: 199, duration: "P1M", description: "150,000 ad clicks, 40 sites, own domain, private domains" },
+  { name: "Pro", price: 199, duration: "P1M", description: "150,000 ad clicks, 40 sites, private domains" },
 ];
 const LANDING_JSONLD = graph(
   organization(),

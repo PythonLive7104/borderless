@@ -385,8 +385,6 @@ export interface PrivateDomains {
    *  be hard-coded in any of them. */
   period_days?: number;
 }
-export interface CustomDomain { id: number; host: string; verified: boolean;
-  verify: { txt_name: string; txt_value: string; cname_target: string }; }
 export type ChallengeStyle = "hold" | "checkbox" | "slide";
 export interface ShortLink {
   domain: number | null;
@@ -444,13 +442,6 @@ export const linkApi = {
         : domain
           ? { organization: orgId, domain }
           : { organization: orgId }),
-  customDomains: (orgId: number) =>
-    http.get<{ domains: CustomDomain[] }>(`/links/domains/?organization=${orgId}`),
-  addCustomDomain: (orgId: number, host: string) =>
-    http.post<CustomDomain>("/links/domains/", { organization: orgId, host }),
-  verifyCustomDomain: (id: number) =>
-    http.post<{ verified: boolean; message: string }>(`/links/domains/${id}/verify/`, {}),
-  removeCustomDomain: (id: number) => http.del(`/links/domains/${id}/`),
   verifyPrivateDomain: (orgId: number) =>
     http.post<{ paid: boolean; host: string; awaiting_stock: boolean }>("/links/private-domain/verify/", { organization: orgId }),
 };
