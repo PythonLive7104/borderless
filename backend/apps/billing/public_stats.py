@@ -23,6 +23,7 @@ Compare `manage.py paying_count` against the Bachs dashboard, then enable it.
 """
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import Q
 from django.utils import timezone
 
 CACHE_KEY = "public_stats.customers_paid"
@@ -31,7 +32,12 @@ FLOOR = 10  # withhold below this
 
 
 def _non_staff(qs):
-    return (qs.filter(plan__price__gt=0, comped=False)
+    # covered_by: workspaces mirrored from an Agency subscription are not extra
+    # customers; only the one that actually paid counts.
+    # "Paid" = priced on ANY interval. Agency has no weekly price, so testing the
+    # weekly price alone would drop every Agency customer from the count.
+    paid = Q(plan__price__gt=0) | Q(plan__price_monthly__gt=0) | Q(plan__price_yearly__gt=0)
+    return (qs.filter(paid, comped=False, covered_by__isnull=True)
             .exclude(organization__owner__is_staff=True)
             .exclude(organization__owner__is_superuser=True))
 

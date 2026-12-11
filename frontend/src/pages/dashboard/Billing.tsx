@@ -14,6 +14,7 @@ import { referralApi } from "../../lib/api";
 import { feeNote, methodPhrase, usePaymentMethods } from "../../lib/usePaymentMethods";
 import BtcPayPanel from "../../components/dashboard/BtcPayPanel";
 import WalletCard from "../../components/dashboard/WalletCard";
+import AgencyPlanCard from "../../components/dashboard/AgencyPlanCard";
 
 const statusTone: Record<string, string> = {
   trialing: "bg-brand/10 text-brand", active: "bg-success/10 text-emerald-700", canceled: "bg-danger/10 text-red-600",
@@ -201,6 +202,11 @@ export default function Billing() {
   // created, so the plan row alone doesn't mean they bought it. Only an active,
   // in-window subscription counts as "current".
   const onPaidPlan = sub.status === "active" && !sub.access?.locked;
+  // Agency is sold separately below the three tiers: it is monthly/yearly only
+  // and covers several workspaces, so it does not belong in the tier grid or in
+  // the "save up to X%" maths.
+  const tiers = plans.filter((p) => p.slug !== "agency");
+  const agencyPlan = plans.find((p) => p.slug === "agency");
   const isCurrentPlan = (p: Plan) => onPaidPlan && p.slug === sub.plan.slug && interval === sub.interval;
   const daysLeft = sub.access?.days_left ?? null;
 
@@ -237,8 +243,14 @@ export default function Billing() {
             ${priceFor(sub.plan, sub.interval).toLocaleString()}/{INTERVAL_NOUN[sub.interval]} · {daysLeft != null ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} of access left` : "renew when it runs out"}
             {sub.period_end && ` · access through ${new Date(sub.period_end).toLocaleDateString()}`}
           </div>
+          {sub.covered_by_agency && (
+            <div className="mt-2 text-xs text-fg-muted">
+              This workspace is covered by your Agency plan. Renew it from the workspace that holds the subscription,
+              and this one is extended with it. Buying a plan here instead gives this workspace its own.
+            </div>
+          )}
         </div>
-        {canManage && sub.status !== "canceled" && <Button variant="outline" onClick={() => setCancelOpen(true)}>Cancel subscription</Button>}
+        {canManage && sub.status !== "canceled" && !sub.covered_by_agency && <Button variant="outline" onClick={() => setCancelOpen(true)}>Cancel subscription</Button>}
       </div>
 
       {/* Wallet: add funds, renew, and the way into private domains. Sits above
@@ -249,10 +261,10 @@ export default function Billing() {
 
       {/* pricing tiers */}
       <div className="mt-8 flex justify-center">
-        <IntervalToggle value={interval} onChange={setBillingInterval} savings={savingBadges(plans)} />
+        <IntervalToggle value={interval} onChange={setBillingInterval} savings={savingBadges(tiers)} />
       </div>
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
-        {plans.map((p) => {
+        {tiers.map((p) => {
           const isCurrent = isCurrentPlan(p);
           const feats = featuresFor(p.slug);
           return (
@@ -343,8 +355,14 @@ export default function Billing() {
         })}
       </div>
 
+      {agencyPlan && (
+        <AgencyPlanCard plan={agencyPlan} sub={sub} interval={interval} isOwner={current?.role === "owner"}
+          onBuy={(iv) => { setBillingInterval(iv); setErr(""); setTarget(agencyPlan); }} />
+      )}
+
+
       {current && sub && (
-        <BtcPayPanel orgId={current.id} plans={plans} methods={payMethods}
+        <BtcPayPanel orgId={current.id} plans={tiers} methods={payMethods}
           defaultPlan={sub.plan.slug} defaultInterval={interval}
           enabled={!!payMethods?.methods.includes("bitcoin")} canManage={canManage} />
       )}
@@ -357,6 +375,13 @@ export default function Billing() {
               {isCurrentPlan(target) ? "Renew" : "Move to"} the <b>{target.name}</b> plan at <b>${priceOf(target).toLocaleString()}/{noun}</b>
               {" "}({redirectsOf(target) || "∞"} redirects, {websitesOf(target) || "∞"} domains).
             </p>
+            {target.slug === "agency" && (
+              <p className="rounded-lg border border-brand/30 bg-brand/5 px-3 py-2 text-xs text-fg-muted">
+                <b className="text-fg">What Agency covers:</b> this workspace plus up to 9 more that you <b>own</b>, oldest first,
+                10 in total. Each gets the limits shown on the card. A workspace that already has its own paid plan keeps it.
+                New workspaces you create are covered automatically until you reach 10.
+              </p>
+            )}
             <p className="rounded-lg bg-bg-soft px-3 py-2 text-xs text-fg-muted">
               You'll be taken to our secure hosted checkout (Bachs) to pay{methodPhrase(payMethods)}
               {feeNote(payMethods) && <>, plus {feeNote(payMethods)}</>}. Access starts as

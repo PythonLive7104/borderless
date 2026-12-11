@@ -222,12 +222,22 @@ def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
     sub.start_period(plan, interval, period_multiplier=mult)  # rolls unused days over
     if paid_ref:
         sub.comped = False      # real money arrived: no longer a comp
+    sub.covered_by = None       # this workspace now holds its own subscription
     sub.save(update_fields=["plan", "status", "interval", "period_start", "period_end",
-                            "pending_plan_slug", "pending_interval", "pending_promo", "comped"])
+                            "pending_plan_slug", "pending_interval", "pending_promo", "comped",
+                            "covered_by"])
     # Put the engine keys back immediately — a renewal shouldn't wait for the
     # hourly enforce_access run to start protecting traffic again.
     restore_org(sub.organization_id)
     _notify_activation(sub, plan)
+
+    if plan.slug == "agency":
+        from apps.billing.agency import sync_agency
+        try:
+            sync_agency(sub)
+        except Exception:  # noqa: BLE001 - never fail an activation that was paid for
+            import logging
+            logging.getLogger("bachs").exception("agency sync failed for org=%s", sub.organization_id)
 
     if paid_ref:
         from apps.billing.payments import record_payment
@@ -344,6 +354,14 @@ class RedeemCreditView(views.APIView):
         if not plan:
             return Response({"detail": "Unknown plan."}, status=400)
 
+        if plan.slug == "agency":
+            from apps.billing.agency import can_buy
+            from apps.organizations.models import Organization
+            org = Organization.objects.filter(pk=org_id).first()
+            if org is None or not can_buy(request.user, org):
+                return Response({"detail": "Only the workspace owner can buy the Agency plan, "
+                                           "because it covers every workspace they own."}, status=403)
+
         interval = (request.data.get("interval") or WEEKLY).lower()
         if interval not in INTERVAL_DAYS:
             return Response({"detail": "Interval must be 'weekly', 'monthly' or 'yearly'."}, status=400)
@@ -393,6 +411,14 @@ class CheckoutView(views.APIView):
         plan = Plan.objects.filter(slug=request.data.get("plan")).first()
         if not plan:
             return Response({"detail": "Unknown plan."}, status=400)
+
+        if plan.slug == "agency":
+            from apps.billing.agency import can_buy
+            from apps.organizations.models import Organization
+            org = Organization.objects.filter(pk=org_id).first()
+            if org is None or not can_buy(request.user, org):
+                return Response({"detail": "Only the workspace owner can buy the Agency plan, "
+                                           "because it covers every workspace they own."}, status=403)
 
         interval = (request.data.get("interval") or WEEKLY).lower()
         if interval not in INTERVAL_DAYS:

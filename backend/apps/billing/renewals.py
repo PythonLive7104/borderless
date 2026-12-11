@@ -154,6 +154,8 @@ def notify_expired(sub, now=None) -> bool:
 def due_for_expiry_notice(sub, now=None, max_age=timedelta(days=7)) -> bool:
     """Whether this subscription should get an expiry email right now."""
     now = now or timezone.now()
+    if sub.covered_by_id:
+        return False                      # mirrored from an Agency plan: the paid one gets the notice
     if sub.status == sub.Status.CANCELED:
         return False                      # they chose to leave; don't nag
     state = sub.access_state()

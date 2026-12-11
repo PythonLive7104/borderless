@@ -3,24 +3,38 @@ from .models import BtcPayment, Plan, Subscription
 
 
 class PlanSerializer(serializers.ModelSerializer):
+    # Intervals that can really be bought right now: the plan prices it AND a
+    # payment product exists for it. Lets the UI say "available soon" instead
+    # of sending someone to a checkout that cannot start.
+    available_intervals = serializers.SerializerMethodField()
+
+    def get_available_intervals(self, obj):
+        from django.conf import settings
+        return [i for i in ("weekly", "monthly", "yearly")
+                if obj.offers(i) and (obj.product_for(i) or settings.DEBUG)]
+
     class Meta:
         model = Plan
         fields = ["id", "slug", "name", "price", "price_monthly", "price_yearly",
                   "monthly_events", "monthly_ad_clicks",
                   "retention_days", "team_members", "max_websites", "max_redirects",
                   "max_websites_monthly", "max_redirects_monthly",
-                  "max_websites_yearly", "max_redirects_yearly"]
+                  "max_websites_yearly", "max_redirects_yearly", "available_intervals"]
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
     plan = PlanSerializer(read_only=True)
     period_end = serializers.SerializerMethodField()
     access = serializers.SerializerMethodField()
+    covered_by_agency = serializers.SerializerMethodField()
 
     class Meta:
         model = Subscription
         fields = ["id", "plan", "status", "interval", "period_start", "period_end",
-                  "trial_end", "access", "created_at", "auto_renew"]
+                  "trial_end", "access", "created_at", "auto_renew", "covered_by_agency"]
+
+    def get_covered_by_agency(self, obj):
+        return obj.covered_by_id is not None
 
     def get_period_end(self, obj):
         return obj.current_period()[1]

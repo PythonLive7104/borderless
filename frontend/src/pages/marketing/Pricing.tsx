@@ -166,7 +166,7 @@ function savingBadges(plans: Plan[]): Partial<Record<BillingInterval, string>> {
 // with real numbers behind it rather than a range scraped out of the page.
 const PRICING_JSONLD = graph(
   softwareApplication(
-    PLANS.flatMap((p) => [
+    [...PLANS.flatMap((p) => [
       { name: `${p.name} (weekly)`, price: p.price, duration: "P7D",
         description: `${p.redirects} redirects, ${p.domains} sites, ${Math.ceil(p.adClicks / 4).toLocaleString()} ad clicks` },
       { name: `${p.name} (monthly)`, price: p.priceMonthly, duration: "P1M",
@@ -174,6 +174,12 @@ const PRICING_JSONLD = graph(
       { name: `${p.name} (yearly)`, price: p.priceYearly, duration: "P1Y",
         description: `${p.redirectsYearly} redirects, ${p.domainsYearly} sites, ${(p.adClicks * 12).toLocaleString()} ad clicks` },
     ]),
+    // Agency is monthly and yearly only; it has no weekly offer.
+    { name: "Agency (monthly)", price: 299, duration: "P1M",
+      description: "Up to 10 client workspaces, each with 10,000 ad clicks and 10 sites per month" },
+    { name: "Agency (yearly)", price: 2990, duration: "P1Y",
+      description: "Up to 10 client workspaces, each with 10,000 ad clicks a month and 10 sites" },
+    ],
   ),
   breadcrumbs([{ name: "Home", path: "/" }, { name: "Pricing", path: "/pricing" }]),
 );
@@ -313,6 +319,41 @@ export default function Pricing() {
             </div>
             );
           })}
+        </div>
+        {/* Agency: sold alongside the three tiers, not as a fourth column. It is
+            monthly/yearly only and one subscription covers several workspaces,
+            so it would not sit honestly in the weekly/monthly/yearly toggle. */}
+        <div className="mx-auto mt-10 max-w-5xl rounded-2xl border border-brand/30 bg-brand/5 p-6 sm:p-8">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="max-w-xl">
+              <div className="text-xs font-bold uppercase tracking-wider text-brand">For agencies</div>
+              <h3 className="mt-1 text-2xl font-extrabold tracking-tight">Agency: up to 10 client workspaces, one subscription</h3>
+              <p className="mt-2 text-sm text-fg-muted">
+                Run every client's traffic from one login. Each client workspace gets Basic-level limits, and you get a
+                cross-client overview and branded PDF reports you can send under your own name.
+              </p>
+              <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm text-fg-muted sm:grid-cols-2">
+                <li>10,000 ad clicks / month per workspace</li>
+                <li>10 antibot sites per workspace</li>
+                <li>90-day data retention</li>
+                <li>Up to 10 team members</li>
+                <li>Clients overview, worst first</li>
+                <li>White-label PDF client reports</li>
+              </ul>
+              <p className="mt-3 text-xs text-fg-dim">
+                Monthly or yearly billing only. Covers workspaces you own. A client that outgrows 10,000 ad clicks a
+                month should have its own Plus or Pro workspace.
+              </p>
+            </div>
+            <div className="text-right">
+              <div className="flex items-end justify-end gap-1">
+                <span className="text-4xl font-extrabold">${interval === "yearly" ? "2,990" : "299"}</span>
+                <span className="pb-1.5 text-sm text-fg-dim">/{interval === "yearly" ? "year" : "month"}</span>
+              </div>
+              <div className="text-xs text-fg-dim">{interval === "yearly" ? "about $249 a month" : "about $30 per client workspace"}</div>
+              <Button to={cta.pricingHref} className="mt-4"><Cart /> {cta.authed ? "Manage plan" : "Get Agency"}</Button>
+            </div>
+          </div>
         </div>
         <p className="mt-8 text-center text-sm text-fg-dim">
           All plans include SSL, GDPR-friendly data controls, and CSV export. Prices in USD{fee ? `, plus ${fee} at checkout` : ""}.

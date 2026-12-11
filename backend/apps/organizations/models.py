@@ -29,6 +29,13 @@ class Organization(models.Model):
     # dashboard shows the count of invalid paid clicks and asks for the CPC
     # rather than inventing a dollar figure.
     avg_cpc = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    # Client-report branding, for agencies sending reports under their own name.
+    # Text and one colour only: no logo upload, so there is nothing to store or
+    # moderate. Blank brand name means the report carries the workspace name.
+    report_brand_name = models.CharField(max_length=80, blank=True, default="")
+    report_accent = models.CharField(max_length=7, blank=True, default="")
+    report_note = models.CharField(max_length=300, blank=True, default="")
+    report_hide_attribution = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

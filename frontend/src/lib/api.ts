@@ -256,7 +256,17 @@ export const authApi = {
 
 // ---- organizations ----
 export type Role = "owner" | "admin" | "analyst";
-export interface Organization { id: number; name: string; slug: string; role: Role; member_count: number; link_scan_optout: boolean; created_at: string; }
+export interface Organization { id: number; name: string; slug: string; role: Role; member_count: number; link_scan_optout: boolean; created_at: string;
+  /** Client-report branding (agencies). */
+  report_brand_name?: string; report_accent?: string; report_note?: string; report_hide_attribution?: boolean; }
+export interface AgencyRow {
+  id: number; name: string; role: Role; sites: number; has_traffic: boolean;
+  events: number; flagged: number; quality: number | null; quality_change: number | null;
+  would_have_acted: number; monitor_sites: number; estimated_exposure: number | null;
+  access: { locked: boolean; reason: string; days_left: number };
+  headline: string; attention: boolean;
+}
+export interface AgencyStatus { active: boolean; covered: number; limit: number; owned: number; period_end: string | null; }
 export interface Member { id: number; email: string; first_name: string; last_name: string; role: Role; created_at: string; }
 
 /** One setup milestone. `at` is when it happened, null if it has not. */
@@ -626,6 +636,8 @@ export interface WeeklyReport {
 }
 
 export const analyticsApi = {
+  agency: (signal?: AbortSignal) =>
+    http.get<{ period: string; workspaces: AgencyRow[]; agency: AgencyStatus }>("/analytics/agency/", signal),
   /** "This was a real person". Feedback only: changes no score, rule or block. */
   reportFalsePositive: (eventId: number, note = "") =>
     http.post<{ reported: boolean; created: boolean }>(`/analytics/events/${eventId}/report/`, { note }),
@@ -674,6 +686,22 @@ export async function downloadReportCsv(orgId: number, dimension: string, range:
   URL.revokeObjectURL(url);
 }
 
+/** White-label client report as a PDF. Uses the stored token, like the CSV export. */
+export async function downloadClientReport(orgId: number, range: "7d" | "30d"): Promise<boolean> {
+  const res = await fetch(`/api/analytics/client-report/?${qs({ organization: orgId, range })}`, {
+    headers: tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {},
+  });
+  if (!res.ok) return false;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const cd = res.headers.get("Content-Disposition") || "";
+  a.href = url; a.download = /filename="([^"]+)"/.exec(cd)?.[1] || `traffic-report-${range}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
+
 // ---- conversions ----
 export interface ConvRow { key: string; count: number; revenue: number; }
 export interface ConversionRecent {
@@ -712,7 +740,9 @@ export const webhookApi = {
 
 // ---- billing ----
 export type BillingInterval = "weekly" | "monthly" | "yearly";
-export interface Plan { id: number; slug: string; name: string; price: number; price_monthly: number; price_yearly: number; monthly_events: number; monthly_ad_clicks: number; retention_days: number; team_members: number; max_websites: number; max_redirects: number; max_websites_monthly: number; max_redirects_monthly: number; max_websites_yearly: number; max_redirects_yearly: number; }
+export interface Plan { id: number; slug: string; name: string; price: number; price_monthly: number; price_yearly: number; monthly_events: number; monthly_ad_clicks: number; retention_days: number; team_members: number; max_websites: number; max_redirects: number; max_websites_monthly: number; max_redirects_monthly: number; max_websites_yearly: number; max_redirects_yearly: number;
+  /** Billing periods that can really be bought right now (priced AND payable). */
+  available_intervals?: BillingInterval[]; }
 export interface AccessState {
   locked: boolean;
   reason: "active" | "trialing" | "trial_expired" | "period_ended" | "canceled";
@@ -720,7 +750,9 @@ export interface AccessState {
   trial_end: string | null;
   days_left: number | null;
 }
-export interface Subscription { id: number; plan: Plan; status: "trialing" | "active" | "canceled"; interval: BillingInterval; period_start: string; period_end: string; trial_end: string | null; access: AccessState; created_at: string; auto_renew?: boolean; }
+export interface Subscription { id: number; plan: Plan; status: "trialing" | "active" | "canceled"; interval: BillingInterval; period_start: string; period_end: string; trial_end: string | null; access: AccessState; created_at: string; auto_renew?: boolean;
+  /** Mirrored from the owner's Agency subscription held on another workspace. */
+  covered_by_agency?: boolean; }
 export type UsageLevel = "ok" | "notice" | "warning" | "critical";
 export interface Usage {
   period: { start: string; end: string };

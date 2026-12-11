@@ -213,6 +213,78 @@ class EventReportView(views.APIView):
         return Response({"reported": True, "created": created}, status=201 if created else 200)
 
 
+class AgencyOverviewView(views.APIView):
+    """GET /analytics/agency/ — every workspace the user belongs to, side by side.
+
+    For agencies and consultants running several clients: who needs attention
+    first. Read-only and scoped strictly to the caller's own memberships, so it
+    can never show a workspace the user is not in. Numbers come from the same
+    build_report the weekly email uses, so they match the dashboard. Capped at
+    50 workspaces to bound the work.
+    """
+
+    def get(self, request):
+        from apps.billing.models import Subscription
+        from apps.organizations.models import OrganizationMember
+        from .weekly_report import build_report
+
+        members = list(OrganizationMember.objects
+                       .filter(user=request.user).select_related("organization")[:50])
+        subs = {s.organization_id: s for s in Subscription.objects.filter(
+            organization_id__in=[m.organization_id for m in members])}
+        rows = []
+        for m in members:
+            org = m.organization
+            r = build_report(org.id)
+            t, p = r["this_week"], r["last_week"]
+            sub = subs.get(org.id)
+            state = sub.access_state() if sub else {"locked": True, "reason": "none", "days_left": 0}
+            q, pq = t["quality"], p["quality"]
+            rows.append({
+                "id": org.id, "name": org.name, "role": m.role,
+                "sites": r["sites"], "has_traffic": r["has_traffic"],
+                "events": t["events"], "flagged": t["flagged"], "quality": q,
+                "quality_change": round(q - pq, 4) if q is not None and pq is not None else None,
+                "would_have_acted": t["would_have_acted"], "monitor_sites": r["monitor_sites"],
+                "estimated_exposure": r["estimated_exposure"],
+                "access": {"locked": state["locked"], "reason": state["reason"], "days_left": state["days_left"]},
+                "headline": r["recommendations"][0] if r["recommendations"] else "",
+                "attention": bool(
+                    state["locked"]
+                    or (q is not None and q < 0.8)
+                    or (q is not None and pq is not None and q <= pq - 0.10)),
+            })
+        # Needs attention first, then worst quality, then quiet/no-traffic ones last.
+        rows.sort(key=lambda x: (not x["attention"], x["quality"] if x["quality"] is not None else 2, x["name"].lower()))
+        from apps.billing.agency import status_for
+        return Response({"period": "last 7 full days (UTC)", "workspaces": rows,
+                         "agency": status_for(request.user)})
+
+
+class ClientReportView(views.APIView):
+    """GET /analytics/client-report/?organization=&range=7d|30d — white-label PDF.
+
+    Any member of the workspace may download it; only Owners and Admins can
+    change the branding (that is the organization PATCH, already manager-only).
+    """
+
+    def get(self, request):
+        from apps.organizations.models import Organization, OrganizationMember
+        from .client_report import RANGES, build_pdf
+
+        org_id = request.query_params.get("organization")
+        m = OrganizationMember.objects.filter(organization_id=org_id, user=request.user).first() if org_id else None
+        if not m:
+            return Response({"detail": "Not found."}, status=404)
+        rng = request.query_params.get("range", "7d")
+        if rng not in RANGES:
+            return Response({"detail": "range must be 7d or 30d."}, status=400)
+        org = Organization.objects.get(pk=org_id)
+        slug = "".join(c if c.isalnum() else "-" for c in (org.report_brand_name or org.name).lower()).strip("-")[:40] or "report"
+        return HttpResponse(build_pdf(org, rng), content_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="{slug}-traffic-report-{rng}.pdf"'})
+
+
 class SourcesView(views.APIView):
     def get(self, request):
         days = _days(request.query_params)

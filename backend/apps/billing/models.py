@@ -166,6 +166,12 @@ class Subscription(models.Model):
     # deadline rather than a flag so renewing and later lapsing again sends a
     # fresh notice, while the hourly job can never send the same one twice.
     expiry_notice_for = models.DateTimeField(null=True, blank=True)
+    # Set when this workspace is covered by its owner's Agency subscription held
+    # on ANOTHER workspace (see billing/agency.py). The row mirrors the parent's
+    # plan and dates so every existing access and limit check works unchanged.
+    # Never counted as a customer: nobody paid for it separately.
+    covered_by = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="covers")
 
     # Bachs checkout session id for the most recent upgrade attempt.
     bachs_session_id = models.CharField(max_length=120, blank=True, default="")

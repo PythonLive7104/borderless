@@ -7,6 +7,7 @@ import PageNote from "../../components/dashboard/PageNote";
 import WebsitePicker from "../../components/dashboard/WebsitePicker";
 import FunnelReport from "../../components/dashboard/FunnelReport";
 import WeeklyReportCard from "../../components/dashboard/WeeklyReportCard";
+import ClientReportCard from "../../components/dashboard/ClientReportCard";
 
 const DIM_LABELS: Record<string, string> = {
   country: "Country", device: "Device", browser: "Browser", os: "OS",
@@ -42,6 +43,8 @@ export default function Reports() {
       </div>
 
       {current && <div className="mt-5"><WeeklyReportCard orgId={current.id} /></div>}
+
+      {current && <div className="mt-5"><ClientReportCard orgId={current.id} canBrand={current.role === "owner" || current.role === "admin"} /></div>}
 
       {current && <div className="mt-5"><FunnelReport orgId={current.id} range={range} website={website} /></div>}
 

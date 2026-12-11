@@ -303,12 +303,14 @@ BACHS_PRODUCTS_YEARLY = {
     "basic": os.getenv("BACHS_PRODUCT_BASIC_YEARLY", ""),
     "plus": os.getenv("BACHS_PRODUCT_PLUS_YEARLY", ""),
     "pro": os.getenv("BACHS_PRODUCT_PRO_YEARLY", ""),
+    "agency": os.getenv("BACHS_PRODUCT_AGENCY_YEARLY", ""),
 }
 
 BACHS_PRODUCTS_MONTHLY = {
     "basic": os.getenv("BACHS_PRODUCT_BASIC_MONTHLY", ""),
     "plus": os.getenv("BACHS_PRODUCT_PLUS_MONTHLY", ""),
     "pro": os.getenv("BACHS_PRODUCT_PRO_MONTHLY", ""),
+    "agency": os.getenv("BACHS_PRODUCT_AGENCY_MONTHLY", ""),
 }
 
 # Threat scanning (destination-URL safety). Optional; scan no-ops when unset.

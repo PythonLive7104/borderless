@@ -39,6 +39,12 @@ class BtcStartView(views.APIView):
         interval = (request.data.get("interval") or WEEKLY).lower()
         if interval not in INTERVAL_DAYS:
             return Response({"detail": "Interval must be 'weekly', 'monthly' or 'yearly'."}, status=400)
+        if plan.slug == "agency":
+            from apps.billing.agency import can_buy
+            from apps.organizations.models import Organization
+            org = Organization.objects.filter(pk=org_id).first()
+            if org is None or not can_buy(request.user, org):
+                return Response({"detail": "Only the workspace owner can buy the Agency plan."}, status=403)
         if not plan.offers(interval):
             return Response({"detail": f"{plan.name} isn't available on {interval} billing."}, status=400)
 

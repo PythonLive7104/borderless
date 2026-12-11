@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useTour } from "../../context/TourContext";
+import ReportBrandingTab from "../../components/dashboard/ReportBrandingTab";
 import { authApi, type NotificationPrefs, type NotificationToggle } from "../../lib/api";
 import Button from "../../components/ui/Button";
 import Field from "../../components/auth/Field";
@@ -10,7 +11,7 @@ import TelegramConnect from "../../components/dashboard/TelegramConnect";
 import NotifyTab from "../../components/dashboard/NotifyTab";
 import { useWorkspace } from "../../context/WorkspaceContext";
 
-const TABS = ["Profile", "Security", "Notifications", "Notify API", "Connections"] as const;
+const TABS = ["Profile", "Security", "Notifications", "Notify API", "Connections", "Client reports"] as const;
 type Tab = typeof TABS[number];
 
 const TIMEZONES = ["UTC", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Singapore"];
@@ -45,7 +46,7 @@ export default function Settings() {
   const { startTour } = useTour();
   const [params] = useSearchParams();
   // Deep-link support: ?tab=notify opens the Notify API tab.
-  const initialTab: Tab = params.get("tab") === "notify" ? "Notify API" : params.get("tab") === "notifications" ? "Notifications" : "Profile";
+  const initialTab: Tab = params.get("tab") === "notify" ? "Notify API" : params.get("tab") === "notifications" ? "Notifications" : params.get("tab") === "client-reports" ? "Client reports" : "Profile";
   const [tab, setTab] = useState<Tab>(initialTab);
   // Re-read the parameter when it changes, not only on mount.
   //
@@ -57,6 +58,7 @@ export default function Settings() {
   useEffect(() => {
     if (params.get("tab") === "notify") setTab("Notify API");
     if (params.get("tab") === "notifications") setTab("Notifications");
+    if (params.get("tab") === "client-reports") setTab("Client reports");
   }, [params]);
   const [toast, setToast] = useState("");
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 2500); };
@@ -107,6 +109,11 @@ export default function Settings() {
         {tab === "Notify API" && (
           current
             ? <NotifyTab orgId={current.id} />
+            : <p className="text-sm text-fg-muted">Pick a workspace first.</p>
+        )}
+        {tab === "Client reports" && (
+          current
+            ? <ReportBrandingTab key={current.id} org={current} />
             : <p className="text-sm text-fg-muted">Pick a workspace first.</p>
         )}
         {tab === "Connections" && (

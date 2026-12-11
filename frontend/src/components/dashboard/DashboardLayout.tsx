@@ -11,6 +11,7 @@ import PromoBanner from "../PromoBanner";
 import VerifyEmailGate from "./VerifyEmailGate";
 import { TourProvider } from "../../context/TourContext";
 import { useAuth } from "../../context/AuthContext";
+import { useWorkspace } from "../../context/WorkspaceContext";
 import {
   IHome, IGlobe, ITarget, IFilter, IShieldGold, ILink, IRadar, IUsers, IList,
   IChart, IFunnel, ISources, IPlug, IKey, IBolt, ICard, IGauge, IGear,
@@ -86,6 +87,12 @@ function SidebarLink({ item, onNavigate }: { item: Item; onNavigate?: () => void
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const { orgs } = useWorkspace();
+  // "Clients" only appears for people who actually have several workspaces
+  // (agencies, consultants); for everyone else it would be a one-row page.
+  const nav: Group[] = orgs.length > 1
+    ? NAV.map((g, i) => i === 0 ? { ...g, items: [...g.items, { label: "Clients", to: "/dashboard/clients", icon: IUsers }] } : g)
+    : NAV;
   return (
     <TourProvider>
     <VerifyEmailGate>
@@ -94,7 +101,7 @@ export default function DashboardLayout() {
       <aside className={`fixed inset-y-0 left-0 z-40 w-60 border-r border-line bg-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-16 items-center border-b border-line px-5"><Logo /></div>
         <nav className="space-y-6 overflow-y-auto px-3 py-5" style={{ maxHeight: "calc(100vh - 4rem)" }}>
-          {NAV.map((g) => (
+          {nav.map((g) => (
             <div key={g.title}>
               <div className="px-3 pb-1">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-fg-dim">{g.title}</div>

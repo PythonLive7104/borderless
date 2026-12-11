@@ -37,6 +37,14 @@ class OrganizationListCreateView(generics.ListCreateAPIView):
         org = create_workspace(self.request.user, serializer.validated_data["name"])
         org._member = org.members.get(user=self.request.user)
         serializer.instance = org
+        # A new client workspace under an active Agency plan is covered at once
+        # (up to the cap). Never allowed to fail the creation itself.
+        try:
+            from apps.billing.agency import sync_for_owner
+            sync_for_owner(self.request.user)
+        except Exception:  # noqa: BLE001
+            import logging
+            logging.getLogger(__name__).exception("agency sync after workspace create failed")
 
 
 class OrganizationDetailView(generics.RetrieveUpdateAPIView):

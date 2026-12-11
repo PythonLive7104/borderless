@@ -73,7 +73,7 @@ class PlanRebrandTest(TestCase):
     def test_plans_are_the_weekly_tiers(self):
         from apps.billing.models import Plan
         self.assertEqual(
-            list(Plan.objects.order_by("sort").values_list("slug", "name", "price")),
+            list(Plan.objects.exclude(slug="agency").order_by("sort").values_list("slug", "name", "price")),
             [("basic", "Basic", 25), ("plus", "Plus", 40), ("pro", "Pro", 70)])
 
     def test_old_monthly_slugs_are_gone(self):
@@ -246,13 +246,16 @@ class MonthlyIntervalTest(TestCase):
     def test_monthly_prices_are_seeded(self):
         from apps.billing.models import Plan
         self.assertEqual(
-            {p.slug: p.price_monthly for p in Plan.objects.all()},
+            {p.slug: p.price_monthly for p in Plan.objects.exclude(slug="agency")},
             {"basic": 69, "plus": 119, "pro": 199})
+        self.assertEqual(Plan.objects.get(slug="agency").price_monthly, 299)
 
     def test_monthly_is_cheaper_than_four_weeks(self):
         # If this ever inverts, the toggle is advertising a discount that isn't one.
         from apps.billing.models import Plan
-        for p in Plan.objects.all():
+        # Agency has no weekly price (it is sold monthly/yearly only), so there is
+        # no four-week figure to undercut; its own tests cover its pricing.
+        for p in Plan.objects.exclude(slug="agency"):
             self.assertLess(p.price_monthly, p.price * 4, p.slug)
 
     def test_weekly_checkout_gives_a_7_day_window(self):
@@ -635,8 +638,10 @@ class AdClickMeterTest(TestCase):
     def test_seeded_allowances(self):
         from apps.billing.models import Plan
         self.assertEqual(
-            {p.slug: p.monthly_ad_clicks for p in Plan.objects.all()},
+            {p.slug: p.monthly_ad_clicks for p in Plan.objects.exclude(slug="agency")},
             {"basic": 10_000, "plus": 50_000, "pro": 150_000})
+        # Agency allowance is per covered workspace and matches Basic.
+        self.assertEqual(Plan.objects.get(slug="agency").monthly_ad_clicks, 10_000)
 
     def test_weekly_gets_a_quarter_of_the_monthly_allowance(self):
         from apps.billing.models import Plan
