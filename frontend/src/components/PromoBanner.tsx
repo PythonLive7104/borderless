@@ -46,7 +46,7 @@ export default function PromoBanner({ ctaHref = "/pricing" }: { ctaHref?: string
           <span className="text-amber-100/90">
             Use code{" "}
             <b className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono font-bold text-amber-200">{promo.code}</b>{" "}
-            at checkout for <b>{promo.multiplier}× your Pro plan</b> — same price.
+            at checkout for <b>{promo.multiplier}× your Pro plan (or monthly Agency)</b> — same price.
             {endLabel && <span className="text-amber-200/70"> Ends {endLabel}.</span>}
           </span>
         </p>

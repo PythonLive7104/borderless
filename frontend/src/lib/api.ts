@@ -790,6 +790,10 @@ export interface PromoInfo {
   code: string;
   multiplier: number;
   plan: string;
+  /** Every plan slug the code works on (Pro and Agency). */
+  plans?: string[];
+  /** Plans whose code only works on some intervals, e.g. { agency: ["monthly"] }. */
+  intervals?: Record<string, string[]>;
   ends: string;
 }
 

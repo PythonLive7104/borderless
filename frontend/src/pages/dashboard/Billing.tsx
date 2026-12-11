@@ -84,14 +84,16 @@ export default function Billing() {
   // Black Friday helpers. The offer applies to one plan (Pro) only; the typed
   // code is matched case/space-insensitively here purely for the inline preview.
   const promoOn = !!promo?.active;
-  const promoPlanSlug = promo?.plan ?? "pro";
+  const promoPlanSlugs = promo?.plans ?? [promo?.plan ?? "pro"];
   const promoMult = promo?.multiplier ?? 1;
   const typedCode = promoCode.trim();
   const codeValid = promoOn && typedCode.toLowerCase() === (promo?.code ?? "").toLowerCase();
-  const promoAppliesTo = (p: Plan) => promoOn && p.slug === promoPlanSlug;
+  const promoAppliesTo = (p: Plan) =>
+    promoOn && promoPlanSlugs.includes(p.slug) &&
+    (!promo?.intervals?.[p.slug] || promo.intervals[p.slug].includes(interval));
   // Only ever send the code for the plan the promo is for — the server rejects a
   // code on any other plan with a 400, which would block an ordinary purchase.
-  const codeFor = (p: Plan) => (p.slug === promoPlanSlug ? typedCode : "");
+  const codeFor = (p: Plan) => (promoAppliesTo(p) ? typedCode : "");
   const [loading, setLoading] = useState(true);
   const [target, setTarget] = useState<Plan | null>(null); // plan being confirmed
   // Referral credit, so the confirm dialog can offer to pay with it.
@@ -390,6 +392,27 @@ export default function Billing() {
             {/* Black Friday confirmation: only when a valid code is in the box
                 and this is the Pro plan, so the buyer sees the doubled period
                 before they pay. */}
+            {/* Agency has no code box on its card, so offer one here. */}
+            {target.slug === "agency" && promoAppliesTo(target) && (
+              <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+                <b className="text-amber-700">🎁 Black Friday</b>
+                <div className="mt-0.5 text-xs text-fg-muted">
+                  Have the code? It gives you {promoMult}× the period for the same price.
+                </div>
+                <input
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value)}
+                  placeholder="Enter promo code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-label="Black Friday promo code"
+                  className="mt-2 w-full rounded-lg border border-amber-400/40 bg-bg px-3 py-1.5 text-sm outline-none focus:border-amber-500"
+                />
+                {typedCode && !codeValid && (
+                  <p className="mt-1 text-[11px] font-semibold text-amber-600">That code isn't recognised.</p>
+                )}
+              </div>
+            )}
             {promoAppliesTo(target) && codeValid && (
               <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm">
                 <b className="text-amber-700">🎁 Black Friday applied — {promoMult}× period</b>

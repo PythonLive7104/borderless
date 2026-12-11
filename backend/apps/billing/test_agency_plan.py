@@ -91,6 +91,26 @@ class AgencyPlanTest(TestCase):
         self.assertGreater(self.sub.period_end, first_end)
         self.assertEqual(child.period_end, self.sub.period_end)
 
+    def test_black_friday_code_doubles_the_agency_period_for_every_workspace(self):
+        from django.test import override_settings
+        with override_settings(BLACKFRIDAY_CODE="BF", BLACKFRIDAY_ENDS=""):
+            with patch("apps.billing.views.restore_org"), patch("apps.billing.views._notify_activation"):
+                _activate(self.sub, self.plan, "monthly", paid_ref="cs_bf", promo="BF")
+        self.sub.refresh_from_db()
+        days = (self.sub.period_end - self.sub.period_start).days
+        self.assertGreaterEqual(days, 58)                        # ~2 months, not 1
+        child = Subscription.objects.filter(covered_by=self.sub).first()
+        self.assertEqual(child.period_end, self.sub.period_end)
+
+    def test_black_friday_code_is_rejected_on_agency_yearly(self):
+        from django.test import override_settings
+        c = APIClient(); c.force_authenticate(self.owner)
+        with override_settings(BLACKFRIDAY_CODE="BF", BLACKFRIDAY_ENDS=""):
+            r = c.post("/api/billing/checkout/", {"organization": self.hq.id, "plan": "agency",
+                                                  "interval": "yearly", "promo_code": "BF"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("monthly", r.json()["detail"])
+
     def test_only_the_owner_may_buy_it(self):
         admin = user("admin@agency.example")
         OrganizationMember.objects.create(organization=self.hq, user=admin, role=Role.ADMIN)
@@ -123,7 +143,7 @@ class AvailabilityTest(TestCase):
             rows = c.get("/api/billing/plans/").json()
             return next(r for r in rows if r["slug"] == "agency")
 
-        with override_settings(DEBUG=False):
+        with override_settings(DEBUG=False, BACHS_PRODUCTS_MONTHLY={}, BACHS_PRODUCTS_YEARLY={}):
             self.assertEqual(agency_row()["available_intervals"], [])
             Plan.objects.filter(slug="agency").update(bachs_product_id_monthly="prod_m")
             self.assertEqual(agency_row()["available_intervals"], ["monthly"])      # never weekly

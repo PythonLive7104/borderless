@@ -218,7 +218,7 @@ def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
     """
     from apps.billing import promo as promo_mod
     code = promo or sub.pending_promo
-    mult = promo_mod.period_multiplier(code, plan.slug)
+    mult = promo_mod.period_multiplier(code, plan.slug, interval)
     sub.start_period(plan, interval, period_multiplier=mult)  # rolls unused days over
     if paid_ref:
         sub.comped = False      # real money arrived: no longer a comp
@@ -433,7 +433,7 @@ class CheckoutView(views.APIView):
         from apps.billing import promo as promo_mod
         promo_code = (request.data.get("promo_code") or "").strip()
         if promo_code:
-            v = promo_mod.validate(promo_code, plan.slug)
+            v = promo_mod.validate(promo_code, plan.slug, interval)
             if not v["valid"]:
                 return Response({"detail": v["message"] or "That code isn't valid."}, status=400)
 
@@ -682,5 +682,7 @@ class PromoInfoView(views.APIView):
             "code": promo_mod.configured_code(),
             "multiplier": promo_mod.multiplier(),
             "plan": promo_mod.PROMO_PLAN,
+            "plans": list(promo_mod.PROMO_PLANS),
+            "intervals": promo_mod.PROMO_INTERVALS,
             "ends": promo_mod.ends_iso(),
         })

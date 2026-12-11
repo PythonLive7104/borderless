@@ -351,6 +351,11 @@ export default function Pricing() {
                 <span className="pb-1.5 text-sm text-fg-dim">/{interval === "yearly" ? "year" : "month"}</span>
               </div>
               <div className="text-xs text-fg-dim">{interval === "yearly" ? "about $249 a month" : "about $30 per client workspace"}</div>
+              {promoOn && interval !== "yearly" && (
+                <div className="mt-2 text-xs font-semibold text-amber-600">
+                  🎁 Black Friday: code <span className="font-mono">{promo?.code}</span> gives {promoMult}× the period on monthly Agency. Enter it at checkout.
+                </div>
+              )}
               <Button to={cta.pricingHref} className="mt-4"><Cart /> {cta.authed ? "Manage plan" : "Get Agency"}</Button>
             </div>
           </div>

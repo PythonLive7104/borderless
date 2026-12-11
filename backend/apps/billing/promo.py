@@ -1,4 +1,4 @@
-"""The Black Friday promo code: double the period on the Pro plan.
+"""The Black Friday promo code: double the period on the Pro and Agency plans.
 
 A validated code multiplies the time a payment buys — same price, more weeks/
 months/years — rather than discounting the charge. That is deliberate: it needs
@@ -9,8 +9,8 @@ come through, and if so, by how much do we stretch the period."
 Rules, kept in one place so checkout and activation can never disagree:
 
   * The code must match BLACKFRIDAY_CODE exactly (case/space-insensitive).
-  * It applies to the Pro plan only. On Basic/Plus it is simply not valid — the
-    offer is a Pro promotion.
+  * It applies to the Pro and Agency plans only (PROMO_PLANS). On Basic/Plus it
+    is simply not valid.
   * With no code configured (empty setting), the promo is off and any entered
     code is rejected, so a stale code in someone's bookmark can't keep doubling
     after the campaign ends.
@@ -24,8 +24,13 @@ from datetime import date
 from django.conf import settings
 from django.utils import timezone
 
-# The promo applies to this plan only.
-PROMO_PLAN = "pro"
+# The promo applies to these plans only.
+PROMO_PLANS = ("pro", "agency")
+# Agency is a $299/$2,990 plan, so doubling the yearly one would hand out two
+# years for one payment. Plans listed here can use the code on these intervals
+# only; a plan not listed has no interval restriction.
+PROMO_INTERVALS = {"agency": ("monthly",)}
+PROMO_PLAN = "pro"  # legacy single-plan field kept for older clients
 
 
 def configured_code() -> str:
@@ -82,16 +87,21 @@ def matches(code: str) -> bool:
     return is_enabled() and bool(code) and code.casefold() == configured_code().casefold()
 
 
-def period_multiplier(code: str, plan_slug: str) -> int:
+def interval_ok(plan_slug: str, interval: str | None) -> bool:
+    allowed = PROMO_INTERVALS.get(plan_slug)
+    return allowed is None or interval is None or interval in allowed
+
+
+def period_multiplier(code: str, plan_slug: str, interval: str | None = None) -> int:
     """How much to stretch the period: the configured multiplier for a valid code
-    on the Pro plan, else 1 (no change). This is the only function the activation
+    on the Pro or Agency plan, else 1 (no change). This is the only function the activation
     path calls — a 1 is always safe."""
-    if plan_slug == PROMO_PLAN and matches(code):
+    if plan_slug in PROMO_PLANS and interval_ok(plan_slug, interval) and matches(code):
         return multiplier()
     return 1
 
 
-def validate(code: str, plan_slug: str) -> dict:
+def validate(code: str, plan_slug: str, interval: str | None = None) -> dict:
     """Explain a code to the checkout UI: whether it applies, the multiplier, and
     a human message. Never raises — an unknown code is just not valid."""
     code = (code or "").strip()
@@ -101,9 +111,12 @@ def validate(code: str, plan_slug: str) -> dict:
         return {"valid": False, "multiplier": 1, "message": "This code isn't active."}
     if not matches(code):
         return {"valid": False, "multiplier": 1, "message": "That code isn't valid."}
-    if plan_slug != PROMO_PLAN:
+    if plan_slug not in PROMO_PLANS:
         return {"valid": False, "multiplier": 1,
-                "message": "This code applies to the Pro plan only."}
+                "message": "This code applies to the Pro and Agency plans only."}
+    if not interval_ok(plan_slug, interval):
+        return {"valid": False, "multiplier": 1,
+                "message": "This code works on monthly Agency billing only."}
     m = multiplier()
     return {"valid": True, "multiplier": m,
             "message": f"Black Friday: {m}x your plan period for the same price."}

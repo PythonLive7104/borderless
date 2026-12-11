@@ -39,6 +39,20 @@ class PromoRulesTest(TestCase):
         self.assertEqual(promo.period_multiplier(CODE, "pro"), 2)
 
     @override_settings(**ON)
+    def test_valid_code_on_agency_doubles(self):
+        self.assertEqual(promo.period_multiplier(CODE, "agency", "monthly"), 2)
+        self.assertTrue(promo.validate(CODE, "agency", "monthly")["valid"])
+
+    @override_settings(**ON)
+    def test_agency_yearly_gets_no_promo(self):
+        self.assertEqual(promo.period_multiplier(CODE, "agency", "yearly"), 1)
+        v = promo.validate(CODE, "agency", "yearly")
+        self.assertFalse(v["valid"])
+        self.assertIn("monthly", v["message"])
+        # Pro is unaffected by the Agency restriction.
+        self.assertEqual(promo.period_multiplier(CODE, "pro", "yearly"), 2)
+
+    @override_settings(**ON)
     def test_case_and_space_insensitive(self):
         self.assertEqual(promo.period_multiplier(f"  {CODE.lower()} ", "pro"), 2)
 
@@ -155,6 +169,7 @@ class PromoApiTest(TestCase):
         self.assertTrue(r.json()["active"])
         self.assertEqual(r.json()["code"], CODE)
         self.assertEqual(r.json()["multiplier"], 2)
+        self.assertEqual(r.json()["plans"], ["pro", "agency"])
 
     @override_settings(BLACKFRIDAY_CODE="")
     def test_promo_info_off_when_no_campaign(self):
