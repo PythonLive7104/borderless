@@ -397,7 +397,14 @@ export default function Billing() {
               <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm">
                 <b className="text-amber-700">🎁 Black Friday</b>
                 <div className="mt-0.5 text-xs text-fg-muted">
-                  Have the code? It gives you {promoMult}× the period for the same price.
+                  Code <b className="font-mono font-bold text-amber-700 select-all">{promo?.code}</b> gives you {promoMult}× the period for the same price.
+                </div>
+                <div className="mt-2 flex gap-2">
+                  <button type="button"
+                    onClick={() => { setPromoCode(promo?.code ?? ""); navigator.clipboard?.writeText(promo?.code ?? "").catch(() => {}); }}
+                    className="rounded-lg border border-amber-400/40 px-3 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-500/10">
+                    Copy &amp; apply code
+                  </button>
                 </div>
                 <input
                   value={promoCode}
