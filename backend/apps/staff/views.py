@@ -253,3 +253,55 @@ class AdminFunnelView(views.APIView):
         out = sorted(rows.values(), key=lambda r: -r["signups"])
         total = {k: sum(r[k] for r in out) for k in ("signups", "website_added", "traffic_received", "paying")}
         return Response({"days": days, "total": total, "channels": out})
+
+
+def _tool_landing(path: str) -> str:
+    """Which free tool a first-touch landing path belongs to, or ''."""
+    from apps.intelligence.tooltrack import TOOLS
+    p = (path or "").split("?")[0].rstrip("/")
+    for slug in TOOLS:
+        if p in (f"/tools/{slug}", f"/{slug}"):
+            return slug
+    return ""
+
+
+class AdminToolsView(views.APIView):
+    """Free-tool performance: opens, completions, and the signups and paying
+    customers whose FIRST visit to the site was that tool.
+
+    Opens/completions are cookie-less daily counters (page loads, not unique
+    people). Signups are accounts whose first-touch landing page was the tool,
+    so someone who tried a tool mid-journey is not credited to it. "Paying" is a
+    live ACTIVE subscription, so free trials cannot inflate it.
+    """
+    permission_classes = [IsAdminUser]
+
+    def get(self, request):
+        from apps.intelligence.models import ToolDailyStat
+        from apps.intelligence.tooltrack import TOOLS
+        try:
+            days = max(1, min(int(request.query_params.get("days", 30)), 365))
+        except ValueError:
+            days = 30
+        since = timezone.now() - timedelta(days=days)
+        stats = {t: {"tool": t, "views": 0, "completions": 0, "signups": 0, "paying": 0} for t in TOOLS}
+        for s in ToolDailyStat.objects.filter(day__gte=since.date()):
+            if s.tool in stats:
+                stats[s.tool]["views"] += s.views
+                stats[s.tool]["completions"] += s.completions
+
+        users = [(u.id, _tool_landing((u.attribution or {}).get("landing_path")))
+                 for u in User.objects.filter(date_joined__gte=since).only("id", "attribution")]
+        users = [(uid, t) for uid, t in users if t]
+        ids = [uid for uid, _ in users]
+        orgs_of = {}
+        for uid, oid in OrganizationMember.objects.filter(user_id__in=ids).values_list("user_id", "organization_id"):
+            orgs_of.setdefault(uid, set()).add(oid)
+        paying = set(Subscription.objects.filter(
+            organization_id__in={o for v in orgs_of.values() for o in v}, status="active"
+        ).values_list("organization_id", flat=True))
+        for uid, tool in users:
+            stats[tool]["signups"] += 1
+            stats[tool]["paying"] += bool(orgs_of.get(uid, set()) & paying)
+        rows = sorted(stats.values(), key=lambda r: -r["views"])
+        return Response({"days": days, "tools": rows})

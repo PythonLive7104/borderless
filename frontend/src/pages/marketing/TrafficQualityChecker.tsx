@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { countTool } from "../../lib/toolStats";
 import { useMemo, useRef, useState } from "react";
 import { useSeo } from "../../lib/seo";
 import { useCta } from "../../lib/useCta";
@@ -26,6 +28,7 @@ function download(name: string, mime: string, body: string) {
 }
 
 export default function TrafficQualityChecker() {
+  useEffect(() => { countTool("traffic-quality-checker", "view"); }, []);
   const cta = useCta();
   useSeo("Traffic Quality Checker", "Upload a CSV of your visits and see which traffic looks automated or low quality, with the reasons shown. Runs in your browser, nothing is uploaded. Free, no signup.");
   const [parsed, setParsed] = useState<Parsed | null>(null);

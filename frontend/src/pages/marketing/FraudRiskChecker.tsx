@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { countTool } from "../../lib/toolStats";
 import { useState } from "react";
 import { useSeo } from "../../lib/seo";
 import { useCta } from "../../lib/useCta";
@@ -12,6 +14,7 @@ const tone = { Low: "bg-emerald-500", Moderate: "bg-amber-500", High: "bg-red-50
 const initial: RiskInput = { clickToSessionLossPct: 10, bounceUnder2sPct: 25, convRatio: 1, repeatIps: "unknown", offTargetGeo: "unknown", spikes: "unknown", partnerNetworks: "unknown" };
 
 export default function FraudRiskChecker() {
+  useEffect(() => { countTool("click-fraud-risk-checker", "view"); }, []);
   const cta = useCta();
   useSeo("Click Fraud Risk Checker", "Answer a few questions about your paid traffic and see how much it resembles invalid or automated traffic, with the reasons shown. Free, no signup.");
   const [f, setF] = useState<RiskInput>(initial);

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { countTool } from "../../lib/toolStats";
 import { useMemo, useState } from "react";
 import { useSeo } from "../../lib/seo";
 import { useCta } from "../../lib/useCta";
@@ -10,6 +12,7 @@ const money = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits
 const input = "w-full rounded-xl border border-line bg-white px-4 py-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 export default function LeakageCalculator() {
+  useEffect(() => { countTool("ad-budget-leakage-calculator", "view"); }, []);
   const cta = useCta();
   useSeo("Ad Budget Leakage Calculator", "Estimate how much of your ad budget could be going to suspicious clicks. Enter spend, CPC, clicks and your own suspicious-click estimate. Free, no signup.");
   const [f, setF] = useState({ spend: "5000", cpc: "2.5", clicks: "2000", pct: "10" });

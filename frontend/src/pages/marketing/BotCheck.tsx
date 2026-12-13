@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { countTool } from "../../lib/toolStats";
 import { useSeo } from "../../lib/seo";
 import { trackLead, trackScan } from "../../lib/analytics";
 import { useCta } from "../../lib/useCta";
@@ -15,6 +17,7 @@ const findTone: Record<string, { ring: string; icon: string }> = {
 };
 
 export default function BotCheck() {
+  useEffect(() => { countTool("bot-check", "view"); }, []);
   const cta = useCta();
   // The free tool is the one asset competitors can't easily copy and a strong
   // link magnet, so its title carries the keywords people actually search for.

@@ -12,6 +12,8 @@
 // without it, Google withholds remarketing and conversion modelling for those
 // users, which is exactly the audience these campaigns are aimed at.
 
+import { countTool } from "./toolStats";
+
 const env = (import.meta as any).env || {};
 const GA_ID = env.VITE_GA_ID as string | undefined;
 const GADS_ID = env.VITE_GADS_ID as string | undefined;
@@ -150,6 +152,7 @@ export function trackPageView(path: string) {
  *  funnel, and the denominator for the scan → lead rate that decides whether
  *  the Bot Check landing page is worth bidding on at all. */
 export function trackScan(grade?: string) {
+  countTool("bot-check", "complete");
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
   if (!GA_ID && !GADS_ID) return;
   window.gtag("event", "bot_check_scan", { grade: grade || "unknown" });
@@ -168,6 +171,7 @@ export function trackPricingView() {
  *  tool → signup can be broken down per tool. No inputs are sent: the numbers
  *  a visitor types into a calculator are theirs. */
 export function trackToolUse(tool: string, result?: string) {
+  countTool(tool, "complete");
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
   if (!GA_ID && !GADS_ID) return;
   window.gtag("event", "free_tool_used", { tool, result: result || "" });

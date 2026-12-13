@@ -237,3 +237,47 @@ class PayoutMethodTest(TestCase):
             "payout_method": "btc", "payout_details": "not-an-address"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("valid", r.json()["detail"])
+
+
+@override_settings(PARTNER_NOTIFY_EMAIL="ops@trynobot.test", DEFAULT_FROM_EMAIL="noreply@trynobot.test")
+class NotificationTest(TestCase):
+    def setUp(self):
+        from django.core import mail
+        self.mail = mail
+        self.u = user("applicant@partner.example")
+        self.c = APIClient(); self.c.force_authenticate(self.u)
+        self.good = {"display_name": "Acme", "kind": "agency",
+                     "audience": "We run paid media for 20 ecommerce clients."}
+
+    def test_an_application_emails_the_operator(self):
+        self.c.post("/api/referrals/partner/apply/", self.good, format="json")
+        self.assertEqual(len(self.mail.outbox), 1)
+        m = self.mail.outbox[0]
+        self.assertEqual(m.to, ["ops@trynobot.test"])
+        self.assertIn("Acme", m.subject)
+        self.assertIn("applicant@partner.example", m.body)
+
+    def test_a_rejected_application_that_is_resubmitted_alerts_again(self):
+        self.c.post("/api/referrals/partner/apply/", self.good, format="json")
+        Partner.objects.update(status=Partner.Status.REJECTED)
+        self.c.post("/api/referrals/partner/apply/", self.good, format="json")
+        self.assertEqual(len(self.mail.outbox), 2)
+
+    def test_an_invalid_application_sends_nothing(self):
+        self.c.post("/api/referrals/partner/apply/", {**self.good, "audience": "x"}, format="json")
+        self.assertEqual(len(self.mail.outbox), 0)
+
+    @override_settings(PARTNER_NOTIFY_EMAIL="", ABUSE_NOTIFY_EMAIL="", ABUSE_EMAIL="")
+    def test_no_inbox_configured_still_accepts_the_application(self):
+        r = self.c.post("/api/referrals/partner/apply/", self.good, format="json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(len(self.mail.outbox), 0)
+
+    def test_approval_and_rejection_email_the_applicant(self):
+        p = make_partner("decide@partner.example", status=Partner.Status.PENDING)
+        partners.notify_decision(Partner.objects.get(pk=p.pk))        # pending: nothing
+        self.assertEqual(len(self.mail.outbox), 0)
+        p.status = Partner.Status.APPROVED; partners.notify_decision(p)
+        p.status = Partner.Status.REJECTED; partners.notify_decision(p)
+        self.assertEqual([m.to for m in self.mail.outbox], [["decide@partner.example"]] * 2)
+        self.assertIn("approved", self.mail.outbox[0].subject)

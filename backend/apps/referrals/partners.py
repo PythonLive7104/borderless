@@ -112,9 +112,63 @@ def apply(user, *, display_name, kind, website="", audience="", payout_method=""
             setattr(existing, k, v)
         existing.status = Partner.Status.PENDING
         existing.save()
+        notify_application(existing)
         return existing
     wallet_for(user)        # makes sure the partner has a referral code
-    return Partner.objects.create(user=user, **fields)
+    created = Partner.objects.create(user=user, **fields)
+    notify_application(created)
+    return created
+
+
+def _operator_inbox() -> str:
+    return (getattr(settings, "PARTNER_NOTIFY_EMAIL", "")
+            or getattr(settings, "ABUSE_NOTIFY_EMAIL", "")
+            or getattr(settings, "ABUSE_EMAIL", ""))
+
+
+def notify_application(partner: Partner) -> None:
+    """Tell the operator someone applied, so applications don't sit unseen.
+
+    Never raises: a mail problem must not fail the applicant's request."""
+    to = _operator_inbox()
+    if not to:
+        return
+    try:
+        from django.core.mail import send_mail
+        send_mail(
+            f"[partner application] {partner.display_name}",
+            (f"Name:     {partner.display_name}\n"
+             f"Account:  {partner.user.email}\n"
+             f"Type:     {partner.get_kind_display()}\n"
+             f"Website:  {partner.website or '-'}\n\n"
+             f"How they would introduce TryNoBot:\n{partner.audience}\n\n"
+             f"Review: {settings.FRONTEND_URL.rstrip('/')}/admin/referrals/partner/{partner.pk}/change/"),
+            settings.DEFAULT_FROM_EMAIL, [to], fail_silently=True)
+    except Exception:  # pragma: no cover - defensive
+        log.exception("could not send partner application alert")
+
+
+def notify_decision(partner: Partner) -> None:
+    """Email the applicant when they are approved or declined."""
+    if not partner.user.email:
+        return
+    front = settings.FRONTEND_URL.rstrip("/")
+    if partner.status == Partner.Status.APPROVED:
+        subject = "Your TryNoBot partner application was approved"
+        body = (f"Hi {partner.display_name},\n\nYour application was approved. Your personal link and "
+                f"dashboard are here:\n{front}/dashboard/partner\n\n"
+                "Add your payout address there so we can pay you when you reach the minimum.")
+    elif partner.status == Partner.Status.REJECTED:
+        subject = "About your TryNoBot partner application"
+        body = (f"Hi {partner.display_name},\n\nThanks for applying. We couldn't approve this application "
+                f"right now. You're welcome to update it and apply again from {front}/dashboard/partner.")
+    else:
+        return
+    try:
+        from django.core.mail import send_mail
+        send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [partner.user.email], fail_silently=True)
+    except Exception:  # pragma: no cover - defensive
+        log.exception("could not send partner decision email")
 
 
 def _shares_workspace(partner_user, payer) -> bool:

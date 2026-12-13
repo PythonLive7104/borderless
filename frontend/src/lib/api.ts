@@ -894,7 +894,11 @@ export interface AdminFunnel {
   channels: { channel: string; signups: number; website_added: number; traffic_received: number; paying: number }[];
 }
 
+export interface AdminToolRow { tool: string; views: number; completions: number; signups: number; paying: number; }
+export interface AdminTools { days: number; tools: AdminToolRow[]; }
+
 export const adminApi = {
+  tools: (days = 30) => http.get<AdminTools>(`/admin/tools/?days=${days}`),
   funnel: (days = 30) => http.get<AdminFunnel>(`/admin/funnel/?days=${days}`),
   overview: () => http.get<AdminOverview>("/admin/overview/"),
   users: () => http.get<AdminUser[]>("/admin/users/"),

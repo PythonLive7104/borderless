@@ -99,3 +99,25 @@ class BotCheckLead(models.Model):
 
     def __str__(self):
         return f"{self.email} — {self.url} ({self.grade or '?'})"
+
+
+class ToolDailyStat(models.Model):
+    """How often each free tool is opened and completed, per day.
+
+    Aggregate counters ONLY. Nothing here identifies a visitor: no IP, no
+    cookie, no session id, no inputs. That is deliberate, so it can run without
+    a consent banner and so a tool's numbers can never become a profile of
+    whoever typed into it. The cost is that "views" are page loads, not unique
+    people; read the ratio, not the absolute count.
+    """
+    tool = models.CharField(max_length=60, db_index=True)
+    day = models.DateField(db_index=True)
+    views = models.PositiveIntegerField(default=0)
+    completions = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("tool", "day")
+        ordering = ("-day", "tool")
+
+    def __str__(self):
+        return f"{self.tool} {self.day}: {self.views} views, {self.completions} completed"

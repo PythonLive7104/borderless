@@ -47,7 +47,11 @@ class PartnerAdmin(admin.ModelAdmin):
         return f"${partners.totals(obj)['payable_cents'] / 100:.2f}"
 
     def _set(self, request, qs, status):
+        changed = list(qs.exclude(status=status).select_related("user"))
         n = qs.update(status=status, decided_at=timezone.now())
+        for p in changed:                       # only those whose status really changed
+            p.status = status
+            partners.notify_decision(p)
         self.message_user(request, f"{n} partner(s) set to {status}.")
 
     @admin.action(description="Approve selected partners")
