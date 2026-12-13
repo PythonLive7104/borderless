@@ -164,11 +164,6 @@ class ShortDomain(models.Model):
                                   organization_id=organization_id)
 
     @classmethod
-    def byod_for(cls, organization_id):
-        """Customer-owned domains this workspace added (verified or pending)."""
-        return cls.objects.filter(byod=True, organization_id=organization_id)
-
-    @classmethod
     def default_for(cls, organization_id):
         qs = cls.for_org(organization_id)
         return qs.filter(is_default=True).first() or qs.first()

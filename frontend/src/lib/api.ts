@@ -174,6 +174,40 @@ export interface CreditEntryRow {
   note: string; created_at: string;
 }
 
+// ---- partner programme ----
+export interface PartnerTerms {
+  percent: number; months: number; hold_days: number; min_payout_usd: number;
+  payout_methods: { value: string; label: string }[];
+}
+export type PartnerKind = "agency" | "consultant" | "creator" | "other";
+export interface PartnerState {
+  status: "none" | "pending" | "approved" | "rejected" | "suspended";
+  terms: PartnerTerms;
+  partner?: {
+    display_name: string; kind: PartnerKind; website: string; audience: string;
+    payout_method: string; payout_method_label?: string; payout_details: string; percent: number; applied_at: string;
+  };
+  code?: string;
+  totals?: { earned_cents: number; holding_cents: number; payable_cents: number; paid_cents: number };
+  referred_count?: number;
+  paying_count?: number;
+  referrals?: { masked_email: string; joined_at: string; has_paid: boolean; payments: number }[];
+  commissions?: { created_at: string; payment_cents: number; percent: number; commission_cents: number;
+                  status: "pending" | "paid" | "void"; eligible_at: string }[];
+  payouts?: { created_at: string; amount_cents: number; method: string; reference: string }[];
+}
+export interface PartnerApplication {
+  display_name: string; kind: PartnerKind; website: string; audience: string;
+  payout_method: string; payout_details: string;
+}
+export const partnerApi = {
+  get: (signal?: AbortSignal) => http.get<PartnerState>("/referrals/partner/", signal),
+  terms: (signal?: AbortSignal) => http.get<PartnerTerms>("/referrals/partner/terms/", signal),
+  apply: (body: PartnerApplication) => http.post<PartnerState>("/referrals/partner/apply/", body),
+  savePayout: (payout_method: string, payout_details: string) =>
+    http.patch<PartnerState>("/referrals/partner/payout-details/", { payout_method, payout_details }),
+};
+
 export const referralApi = {
   me: (signal?: AbortSignal) => http.get<ReferralSummary>("/referrals/me/", signal),
   ledger: (signal?: AbortSignal) => http.get<CreditEntryRow[]>("/referrals/ledger/", signal),

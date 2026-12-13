@@ -157,3 +157,76 @@ class WalletTopupVerifyView(views.APIView):
             "amount_cents": pending.amount_cents,
             "balance_cents": wallet_for(request.user).balance_cents,
         })
+
+
+class PartnerView(views.APIView):
+    """GET — the partner programme state for the signed-in user.
+
+    `status` is none | pending | approved | rejected | suspended. Earnings,
+    referrals and payouts are included only once approved (or suspended, so a
+    suspended partner can still see what they are owed).
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from . import partners
+        return Response(partners.dashboard(request.user))
+
+
+class PartnerApplyView(views.APIView):
+    """POST — apply to the programme (or re-apply after a rejection)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from . import partners
+        from .models import Partner
+        d = request.data
+        name = str(d.get("display_name") or "").strip()
+        kind = str(d.get("kind") or "other")
+        if not name:
+            return Response({"detail": "Tell us your name or company."}, status=400)
+        if kind not in Partner.Kind.values:
+            return Response({"detail": "Choose what best describes you."}, status=400)
+        website = str(d.get("website") or "").strip()
+        if website and not website.lower().startswith(("http://", "https://")):
+            website = "https://" + website
+        audience = str(d.get("audience") or "").strip()
+        if len(audience) < 20:
+            return Response({"detail": "Say a little about how you'd introduce TryNoBot (a couple of sentences)."},
+                            status=400)
+        try:
+            partners.apply(request.user, display_name=name, kind=kind, website=website,
+                           audience=audience, payout_method=str(d.get("payout_method") or ""),
+                           payout_details=str(d.get("payout_details") or ""))
+        except ValueError as e:
+            return Response({"detail": str(e)}, status=400)
+        return Response(partners.dashboard(request.user), status=201)
+
+
+class PartnerPayoutDetailsView(views.APIView):
+    """PATCH — an approved partner updates where they want to be paid."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request):
+        from . import partners
+        from .models import Partner
+        p = partners.partner_for(request.user)
+        if not p or p.status != Partner.Status.APPROVED:
+            return Response({"detail": "Only approved partners can do this."}, status=403)
+        try:
+            p.payout_method, p.payout_details = partners.clean_payout(
+                request.data.get("payout_method"), request.data.get("payout_details"))
+        except ValueError as e:
+            return Response({"detail": str(e)}, status=400)
+        p.save(update_fields=["payout_method", "payout_details"])
+        return Response(partners.dashboard(request.user))
+
+
+class PartnerTermsView(views.APIView):
+    """GET — the public programme terms, for the marketing page."""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        from . import partners
+        return Response(partners.program_terms())

@@ -213,6 +213,17 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 # here means the email footers, the legal pages and the contact page can never
 # drift apart. Leave blank in dev; they are required before sending live mail.
 COMPANY_LEGAL_NAME = os.getenv("COMPANY_LEGAL_NAME", "")
+
+# Partner programme (apps.referrals). Approved partners earn a cash commission
+# on what their referred customers really pay, instead of the 10% wallet credit
+# ordinary referrers get. Defaults are deliberately modest; change them here.
+PARTNER_COMMISSION_PERCENT = int(os.getenv("PARTNER_COMMISSION_PERCENT", "20"))
+# How long after a customer signs up their payments keep earning (0 = lifetime).
+PARTNER_COMMISSION_MONTHS = int(os.getenv("PARTNER_COMMISSION_MONTHS", "12"))
+# Days a commission waits before it can be paid out (the refund window).
+PARTNER_HOLD_DAYS = int(os.getenv("PARTNER_HOLD_DAYS", "30"))
+# Payable balance a partner must reach before a payout is made, in USD.
+PARTNER_MIN_PAYOUT_USD = int(os.getenv("PARTNER_MIN_PAYOUT_USD", "50"))
 COMPANY_ADDRESS = os.getenv("COMPANY_ADDRESS", "")
 SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL", "support@trynobot.com")
 

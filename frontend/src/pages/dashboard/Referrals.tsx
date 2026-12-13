@@ -104,6 +104,11 @@ export default function Referrals() {
         Earn {reward} of everything the people you refer pay — not just their first payment.
       </p>
 
+      <p className="mt-2 text-sm text-fg-muted">
+        An agency, consultant or creator? The <Link to="/dashboard/partner" className="underline">partner programme</Link> pays
+        cash commission instead of wallet credit.
+      </p>
+
       <PageNote id="referrals">
         Share your link. When someone signs up through it, you earn <b>{reward} of every
         payment they make</b> — plans, renewals and wallet top-ups — as wallet credit. For example,

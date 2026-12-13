@@ -58,6 +58,7 @@ const NAV: Group[] = [
     // Holds the wallet as well as referrals now. Labelled "Refer & earn", it
     // was unfindable: someone told to top up had nowhere to go.
     { label: "Wallet & referrals", to: "/dashboard/referrals", icon: IUsers },
+    { label: "Partner programme", to: "/dashboard/partner", icon: IUsers },
     { label: "Usage", to: "/dashboard/usage", icon: IGauge },
     { label: "Settings", to: "/dashboard/settings", icon: IGear },
   ]},

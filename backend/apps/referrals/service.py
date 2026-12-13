@@ -78,6 +78,14 @@ def award_for_payment(payer, source_ref: str, note: str = "",
     if not referral:
         return None
 
+    # An approved partner is paid a cash commission instead of wallet credit —
+    # never both on the same payment.
+    from . import partners
+    partner = partners.partner_for_referral(referral)
+    if partner:
+        partners.record_commission(partner, referral, source_ref, int(amount_cents), note)
+        return None
+
     wallet = wallet_for(referral.referrer)
     # Lock before touching the running total.
     wallet = Wallet.objects.select_for_update().get(pk=wallet.pk)

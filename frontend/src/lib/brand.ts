@@ -56,6 +56,7 @@ export const FOOTER_COLS = [
     links: [
       { label: "Free bot check", to: "/bot-check" },
       { label: "For agencies", to: "/for-agencies" },
+      { label: "Partner programme", to: "/partners" },
       { label: "For Google Ads", to: "/for-google-ads" },
       { label: "For Meta Ads", to: "/for-meta-ads" },
       { label: "For affiliates", to: "/for-affiliate-marketers" },

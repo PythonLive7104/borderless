@@ -24,6 +24,7 @@ import CompareDetail from "./pages/marketing/CompareDetail";
 import Blog from "./pages/marketing/Blog";
 import BlogPost from "./pages/marketing/BlogPost";
 import ForAgencies from "./pages/marketing/ForAgencies";
+import Partners from "./pages/marketing/Partners";
 import Solution from "./pages/marketing/Solution";
 import { SOLUTIONS } from "./data/solutions";
 import Tools from "./pages/marketing/Tools";
@@ -62,6 +63,7 @@ const Settings = lazy(() => import("./pages/dashboard/Settings"));
 const Reports = lazy(() => import("./pages/dashboard/Reports"));
 const Clients = lazy(() => import("./pages/dashboard/Clients"));
 const Referrals = lazy(() => import("./pages/dashboard/Referrals"));
+const Partner = lazy(() => import("./pages/dashboard/Partner"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -89,6 +91,7 @@ export default function AppRoutes() {
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/bot-check" element={<BotCheck />} />
           <Route path="/for-agencies" element={<ForAgencies />} />
+          <Route path="/partners" element={<Partners />} />
           {SOLUTIONS.map((s) => <Route key={s.slug} path={`/${s.slug}`} element={<Solution slug={s.slug} />} />)}
           <Route path="/tools" element={<Tools />} />
           <Route path="/tools/ad-budget-leakage-calculator" element={<LeakageCalculator />} />
@@ -140,6 +143,7 @@ export default function AppRoutes() {
           <Route path="reports" element={<Reports />} />
           <Route path="clients" element={<Clients />} />
           <Route path="referrals" element={<Referrals />} />
+          <Route path="partner" element={<Partner />} />
         </Route>
 
         <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
