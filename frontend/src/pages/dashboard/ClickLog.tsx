@@ -7,6 +7,9 @@ import NoData from "../../components/dashboard/NoData";
 import Pager from "../../components/ui/Pager";
 import WebsitePicker from "../../components/dashboard/WebsitePicker";
 import { BAND_STYLE, explainSignals, riskBand } from "../../lib/signals";
+import { SampleBanner, SamplePrompt } from "../../components/dashboard/SampleBanner";
+import { useSampleMode } from "../../lib/useSampleMode";
+import { sampleEvents } from "../../lib/sampleData";
 
 const PAGE_SIZE = 25;
 
@@ -44,7 +47,7 @@ function overrideFor(signals: string[] | undefined) {
   return OVERRIDES.find((o) => signals.includes(o.signal)) || null;
 }
 
-function Why({ event, orgId }: { event: EventRow; orgId: number | undefined }) {
+function Why({ event, orgId, sample }: { event: EventRow; orgId: number | undefined; sample?: boolean }) {
   const { signals, risk_score: score } = event;
   const [state, setState] = useState<"idle" | "busy" | "reported" | "error">("idle");
   const [allowed, setAllowed] = useState<"idle" | "busy" | "done" | "error">("idle");
@@ -85,7 +88,12 @@ function Why({ event, orgId }: { event: EventRow; orgId: number | undefined }) {
           ))}
         </ul>
       )}
-      {flagged && (
+      {flagged && sample && (
+        <p className="mt-4 rounded-xl border border-line bg-white p-4 text-fg-muted">
+          This is a sample row, so there is nothing to report here. On real traffic you will be able to tell us when a flagged visit was a real person.
+        </p>
+      )}
+      {flagged && !sample && (
         <div className="mt-4 rounded-xl border border-line bg-white p-4">
           {state !== "reported" ? (
             <>
@@ -131,6 +139,22 @@ export default function ClickLog() {
   // Only worth a column when several sites are mixed together in the list.
   const [multiSite, setMultiSite] = useState(false);
   const showSite = multiSite && !f.website;
+  // Sample preview: only for a workspace with no real events at all. `empty` is
+  // learned from an UNFILTERED load, so filtering the sample rows can't make the
+  // preview switch itself off. See lib/sampleData.ts for the rules.
+  const [empty, setEmpty] = useState(false);
+  useEffect(() => { setEmpty(false); }, [current?.id]);   // never carry one workspace's answer to another
+  const { on: sample, setOn: setSample } = useSampleMode(current?.id, empty);
+  const q = f.search.toLowerCase();
+  const sampleRows = sample
+    ? sampleEvents().filter((e) =>
+        (!f.classification || e.classification === f.classification) &&
+        (!f.action || e.action === f.action) && (!f.type || e.type === f.type) &&
+        (!f.min_risk || (e.risk_score ?? 0) >= Number(f.min_risk)) &&
+        (!q || (e.ip ?? "").includes(q) || e.url.includes(q) || e.visitor_ref.includes(q)))
+    : null;
+  const list = sampleRows ?? rows;
+  const count = sampleRows ? sampleRows.length : total;
 
   async function load() {
     if (!current) return;
@@ -138,6 +162,7 @@ export default function ClickLog() {
     try {
       const res = await analyticsApi.events(current.id, { ...f, limit: PAGE_SIZE, offset: page * PAGE_SIZE });
       setRows(res.results); setTotal(res.count);
+      if (Object.values(f).every((v) => v === "")) setEmpty(res.count === 0);
     } finally { setLoading(false); }
   }
   // Jump back to the first page whenever a filter changes.
@@ -149,6 +174,8 @@ export default function ClickLog() {
       <PageNote id="click-log">A live list of <b>every visit</b>, newest first. Use the filters to find things like all blocked bots, or all visits from one country.</PageNote>
       <h1 className="text-2xl font-extrabold tracking-tight">Click Log</h1>
       <p className="mt-1 text-sm text-fg-muted">Every classified event, newest first.</p>
+      {sample && <SampleBanner onExit={() => setSample(false)} />}
+      {empty && !sample && !loading && <SamplePrompt onStart={() => setSample(true)} />}
 
       <div className="mt-5 flex flex-wrap gap-2">
         <input value={f.search} onChange={set("search")} placeholder="Search IP, URL, visitor…" className="w-56 rounded-xl border border-line bg-white px-4 py-2 text-sm outline-none focus:border-brand" />
@@ -166,8 +193,8 @@ export default function ClickLog() {
         <input value={f.min_risk} onChange={set("min_risk")} type="number" placeholder="min risk" className="w-24 rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand" />
       </div>
 
-      {loading ? <div className="grid place-items-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brand" /></div>
-       : rows.length === 0 ? <div className="card shadow-soft mt-5"><NoData msg="No events match." /></div>
+      {loading && !sample ? <div className="grid place-items-center py-16"><div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brand" /></div>
+       : list.length === 0 ? <div className="card shadow-soft mt-5"><NoData msg="No events match." /></div>
        : (
         <>
         <div className="card shadow-soft mt-5 overflow-hidden">
@@ -177,7 +204,7 @@ export default function ClickLog() {
                 <tr><th className="px-4 py-3">Time</th><th className="px-4 py-3">Type</th>{showSite && <th className="px-4 py-3">Site</th>}<th className="px-4 py-3">Country</th><th className="px-4 py-3">Device</th><th className="px-4 py-3">Risk</th><th className="px-4 py-3">Class</th><th className="px-4 py-3">Action</th><th className="px-4 py-3"><span className="sr-only">Why</span></th></tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((e) => (
+                {list.map((e) => (
                   <Fragment key={e.id}>
                   <tr className="hover:bg-bg-soft">
                     <td className="px-4 py-3 whitespace-nowrap text-fg-muted">{new Date(e.created_at).toLocaleString()}</td>
@@ -216,7 +243,7 @@ export default function ClickLog() {
                   {open === e.id && (
                     <tr className="bg-bg-soft">
                       <td colSpan={showSite ? 9 : 8} className="px-4 py-4">
-                        <Why event={e} orgId={current?.id} />
+                        <Why event={e} orgId={current?.id} sample={!!sampleRows} />
                       </td>
                     </tr>
                   )}
@@ -226,7 +253,7 @@ export default function ClickLog() {
             </table>
           </div>
         </div>
-        <Pager page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
+        <Pager page={page} pageSize={PAGE_SIZE} total={count} onPage={setPage} />
         </>
       )}
     </div>

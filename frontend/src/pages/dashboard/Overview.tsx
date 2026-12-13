@@ -20,6 +20,9 @@ import RangeTabs from "../../components/dashboard/RangeTabs";
 import StatCard from "../../components/dashboard/StatCard";
 import NoData from "../../components/dashboard/NoData";
 import LiveScore from "../../components/marketing/LiveScore";
+import { SampleBanner, SamplePrompt } from "../../components/dashboard/SampleBanner";
+import { useSampleMode } from "../../lib/useSampleMode";
+import { sampleOverview } from "../../lib/sampleData";
 
 const CLASS_COLORS: Record<string, string> = {
   human: "#16a34a", suspicious: "#d97706", bot: "#ea580c", fraud: "#dc2626",
@@ -48,14 +51,19 @@ export default function Overview() {
     analyticsApi.overview(current.id, range, website).then(setData).finally(() => setLoading(false));
   }, [current?.id, range, website]);
 
-  const t = data?.totals;
-  const hasData = (t?.events ?? 0) > 0;
+  // The sample preview is only for a workspace with no real traffic, and it
+  // turns itself off the moment real traffic exists (see useSampleMode).
+  const realHasData = (data?.totals.events ?? 0) > 0;
+  const { on: sample, setOn: setSample } = useSampleMode(current?.id, !loading && !realHasData);
+  const view = sample ? sampleOverview(range) : data;
+  const t = view?.totals;
+  const hasData = sample || realHasData;
 
   return (
     <div>
       {current && <GetStarted orgId={current.id} />}
       {current && <ActivationChecklist orgId={current.id} />}
-      {current && hasData && <SavingsCard orgId={current.id} />}
+      {current && realHasData && <SavingsCard orgId={current.id} />}
       <WhatsNew />
       <TestimonialPrompt />
       <PageNote id="overview">This is your <b>control center</b>. It shows how many people visit your sites and how many are real vs. bots. A higher <b>Traffic quality</b> is better — it means most visitors are genuine. Use the date buttons on the right to change the time period.</PageNote>
@@ -70,10 +78,13 @@ export default function Overview() {
         </div>
       </div>
 
+      {sample && <SampleBanner onExit={() => setSample(false)} />}
+
       {loading ? (
         <div className="grid place-items-center py-20"><div className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-brand" /></div>
       ) : (
         <>
+          {!hasData && <SamplePrompt onStart={() => setSample(true)} />}
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Visitors" value={t!.visitors.toLocaleString()} sub={`${t!.events} events`} tone="brand" />
             {/* Both of these now exclude verified search crawlers. Googlebot is
@@ -93,7 +104,7 @@ export default function Overview() {
 
           <InstallApp />
 
-          {current && (
+          {current && !sample && (
             <div className="mt-6">
               <FunnelReport orgId={current.id} range={range} website={website} compact />
             </div>
@@ -123,7 +134,7 @@ export default function Overview() {
             <div className="mt-6 grid gap-5 lg:grid-cols-2">
               <Panel title="Visitors over time">
                 <ResponsiveContainer width="100%" height={220}>
-                  <AreaChart data={data!.timeseries.visitors}>
+                  <AreaChart data={view!.timeseries.visitors}>
                     <defs><linearGradient id="gv" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#2563eb" stopOpacity={0.35} />
                       <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
@@ -139,7 +150,7 @@ export default function Overview() {
 
               <Panel title="Traffic quality over time">
                 <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={data!.timeseries.quality.map((q) => ({ ...q, pct: Math.round(q.pct * 100) }))}>
+                  <LineChart data={view!.timeseries.quality.map((q) => ({ ...q, pct: Math.round(q.pct * 100) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#eef1f6" />
                     <XAxis dataKey="date" tickFormatter={fmtDate} tick={{ fontSize: 12, fill: "#8b93a3" }} />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: "#8b93a3" }} width={30} unit="%" />
@@ -153,14 +164,14 @@ export default function Overview() {
                 <div className="flex items-center gap-4">
                   <ResponsiveContainer width="50%" height={180}>
                     <PieChart>
-                      <Pie data={data!.breakdowns.classifications} dataKey="count" nameKey="key" innerRadius={45} outerRadius={70} paddingAngle={2}>
-                        {data!.breakdowns.classifications.map((c) => <Cell key={c.key} fill={CLASS_COLORS[c.key] || "#94a3b8"} />)}
+                      <Pie data={view!.breakdowns.classifications} dataKey="count" nameKey="key" innerRadius={45} outerRadius={70} paddingAngle={2}>
+                        {view!.breakdowns.classifications.map((c) => <Cell key={c.key} fill={CLASS_COLORS[c.key] || "#94a3b8"} />)}
                       </Pie>
                       <Tooltip />
                     </PieChart>
                   </ResponsiveContainer>
                   <ul className="flex-1 space-y-2 text-sm">
-                    {data!.breakdowns.classifications.map((c) => (
+                    {view!.breakdowns.classifications.map((c) => (
                       <li key={c.key} className="flex items-center justify-between">
                         <span className="flex items-center gap-2 capitalize">
                           <span className="h-2.5 w-2.5 rounded-full" style={{ background: CLASS_COLORS[c.key] || "#94a3b8" }} />{c.key}
@@ -174,7 +185,7 @@ export default function Overview() {
 
               <Panel title="Devices">
                 <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={data!.breakdowns.devices}>
+                  <BarChart data={view!.breakdowns.devices}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#eef1f6" vertical={false} />
                     <XAxis dataKey="key" tick={{ fontSize: 12, fill: "#8b93a3" }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#8b93a3" }} width={30} />
@@ -185,10 +196,10 @@ export default function Overview() {
               </Panel>
 
               <Panel title="Top countries">
-                <BarList rows={data!.breakdowns.countries} />
+                <BarList rows={view!.breakdowns.countries} />
               </Panel>
               <Panel title="Traffic sources">
-                <BarList rows={data!.breakdowns.sources} />
+                <BarList rows={view!.breakdowns.sources} />
               </Panel>
             </div>
           )}
