@@ -1,3 +1,4 @@
+import FeedbackButton from "./FeedbackButton";
 import { useState } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import Logo from "../marketing/Logo";
@@ -136,6 +137,7 @@ export default function DashboardLayout() {
                 viewport, which is what let the whole dashboard scroll
                 sideways. The email and the Admin link give way first. */}
             <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
+              <FeedbackButton />
               <ThemeToggle />
               <NotifyBell />
               {user?.is_staff && <Link to="/admin" className="hidden shrink-0 rounded-lg bg-navy-900 px-3 py-1.5 font-semibold text-white hover:opacity-90 sm:block">Admin</Link>}

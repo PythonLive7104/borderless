@@ -962,6 +962,12 @@ export const previewApi = {
   },
 };
 
+export type FeedbackCategory = "usefulness" | "accuracy" | "false_positive" | "missing_feature" | "integration" | "other";
+export const feedbackApi = {
+  send: (p: { category: FeedbackCategory; rating: number | null; message: string; page: string; organization: number | null }) =>
+    http.post<{ ok: boolean }>("/v1/feedback/", p),
+};
+
 export const contactApi = {
   send: (p: { name: string; email: string; company?: string; message: string }) =>
     http.post<{ ok: boolean; error?: string }>("/v1/contact/", p, false),

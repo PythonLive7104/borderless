@@ -83,3 +83,55 @@ def _notify(msg):
         ).send(fail_silently=True)
     except Exception:
         pass
+
+
+FEEDBACK_PER_DAY = 10     # per signed-in user: generous for a person, tight for a script
+
+
+class FeedbackView(views.APIView):
+    """POST — a signed-in user sends product feedback from the dashboard."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.organizations.models import OrganizationMember
+
+        from .models import Feedback
+
+        d = request.data
+        category = str(d.get("category") or Feedback.Category.OTHER)
+        if category not in Feedback.Category.values:
+            return Response({"ok": False, "error": "Choose what your feedback is about."}, status=400)
+        message = str(d.get("message") or "").strip()[:2000]
+        rating = d.get("rating")
+        try:
+            rating = int(rating) if rating not in (None, "") else None
+        except (TypeError, ValueError):
+            rating = None
+        if rating is not None and not 1 <= rating <= 5:
+            return Response({"ok": False, "error": "The rating must be between 1 and 5."}, status=400)
+        if not message and rating is None:
+            return Response({"ok": False, "error": "Add a rating or a few words."}, status=400)
+
+        recent = Feedback.objects.filter(
+            user=request.user, created_at__gte=timezone.now() - timedelta(days=1)).count()
+        if recent >= FEEDBACK_PER_DAY:
+            return Response({"ok": False, "error": "Thanks, you've sent a lot today. Please try again tomorrow."},
+                            status=429)
+
+        # Only attach a workspace the sender really belongs to.
+        org_id = d.get("organization")
+        org = None
+        if org_id:
+            m = OrganizationMember.objects.filter(user=request.user, organization_id=org_id).first()
+            org = m.organization if m else None
+        page = str(d.get("page") or "").split("?")[0].split("#")[0][:200]
+        if not page.startswith("/"):
+            page = ""
+
+        Feedback.objects.create(user=request.user, organization=org, category=category,
+                                rating=rating, message=message, page=page)
+        return Response({"ok": True}, status=201)
