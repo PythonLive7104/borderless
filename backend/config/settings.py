@@ -219,6 +219,7 @@ COMPANY_LEGAL_NAME = os.getenv("COMPANY_LEGAL_NAME", "")
 # ordinary referrers get. Defaults are deliberately modest; change them here.
 # Where "new partner application" alerts go. Falls back to the abuse inbox.
 PARTNER_NOTIFY_EMAIL = os.getenv("PARTNER_NOTIFY_EMAIL", "")
+FEEDBACK_NOTIFY_EMAIL = os.getenv("FEEDBACK_NOTIFY_EMAIL", "")
 PARTNER_COMMISSION_PERCENT = int(os.getenv("PARTNER_COMMISSION_PERCENT", "20"))
 # How long after a customer signs up their payments keep earning (0 = lifetime).
 PARTNER_COMMISSION_MONTHS = int(os.getenv("PARTNER_COMMISSION_MONTHS", "12"))

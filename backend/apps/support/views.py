@@ -132,6 +132,38 @@ class FeedbackView(views.APIView):
         if not page.startswith("/"):
             page = ""
 
-        Feedback.objects.create(user=request.user, organization=org, category=category,
-                                rating=rating, message=message, page=page)
+        fb = Feedback.objects.create(user=request.user, organization=org, category=category,
+                                     rating=rating, message=message, page=page)
+        notify_feedback(fb)
         return Response({"ok": True}, status=201)
+
+
+def notify_feedback(fb) -> None:
+    """Tell the operator new feedback arrived. Never raises: a mail problem must
+    not fail the user's submission. Goes to FEEDBACK_NOTIFY_EMAIL, else the
+    partner/abuse inbox; silent when none is configured."""
+    import logging
+
+    from django.conf import settings
+
+    to = (getattr(settings, "FEEDBACK_NOTIFY_EMAIL", "") or getattr(settings, "PARTNER_NOTIFY_EMAIL", "")
+          or getattr(settings, "ABUSE_NOTIFY_EMAIL", ""))
+    if not to:
+        return
+    try:
+        from django.core.mail import send_mail
+        low = fb.rating is not None and fb.rating <= 2
+        tag = " (low rating)" if low else ""
+        stars = f"{fb.rating}/5" if fb.rating is not None else "not given"
+        send_mail(
+            f"[feedback{tag}] {fb.get_category_display()}",
+            (f"From:      {fb.user.email}\n"
+             f"Workspace: {fb.organization.name if fb.organization else '-'}\n"
+             f"Category:  {fb.get_category_display()}\n"
+             f"Rating:    {stars}\n"
+             f"Page:      {fb.page or '-'}\n\n"
+             f"{fb.message or '(no message)'}\n\n"
+             f"Review: {settings.FRONTEND_URL.rstrip('/')}/admin/support/feedback/{fb.pk}/change/"),
+            settings.DEFAULT_FROM_EMAIL, [to], fail_silently=True)
+    except Exception:  # pragma: no cover - defensive
+        logging.getLogger(__name__).exception("could not send feedback alert")
