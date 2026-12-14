@@ -87,10 +87,13 @@ class ReportDelivery(models.Model):
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE,
                              related_name="report_deliveries")
     period_end = models.DateField()
+    # "weekly" or "monthly": a monthly report's period_end can equal a weekly
+    # one's (a Monday that is also the 1st), so the kind is part of the key.
+    kind = models.CharField(max_length=10, default="weekly")
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("organization", "user", "period_end")
+        unique_together = ("organization", "user", "period_end", "kind")
 
 
 class TrafficAlert(models.Model):

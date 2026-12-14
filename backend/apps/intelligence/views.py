@@ -212,7 +212,8 @@ class ReportUnsubscribeView(views.APIView):
         prefs[pref] = False
         user.notification_prefs = prefs
         user.save(update_fields=["notification_prefs"])
-        what = "traffic alert emails" if pref == "high_risk" else "the weekly traffic report"
+        what = {"high_risk": "traffic alert emails",
+                "monthly_report": "the monthly protection report"}.get(pref, "the weekly traffic report")
         return _html_page("You're unsubscribed",
                           f"You won't get {what} any more. Other account emails are unchanged, "
                           "and you can turn this back on in Settings.")

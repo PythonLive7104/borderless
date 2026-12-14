@@ -25,6 +25,7 @@ from .savings import INVALID_CLASSES
 SALT = "reports.unsubscribe"
 TOKEN_KEY = "t"
 PREF_KEY = "weekly_report"
+MONTHLY_PREF_KEY = "monthly_report"
 
 
 def week_window(now=None):
@@ -32,6 +33,23 @@ def week_window(now=None):
     now = now or datetime.now(dt_tz.utc)
     end = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return end - timedelta(days=7), end
+
+
+PERIOD_ON_PERIOD = {"week": "week on week", "month": "month on month"}
+LAST_PERIOD_START = {"week": "last week", "month": "last month"}
+THIS_PERIOD = {"week": "this week", "month": "this month"}
+
+
+def month_window(now=None):
+    """The last full calendar month in UTC: [first of that month, first of this month)."""
+    now = now or datetime.now(dt_tz.utc)
+    end = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    start = (end - timedelta(days=1)).replace(day=1)
+    return start, end
+
+
+def _prev_month_start(start):
+    return (start - timedelta(days=1)).replace(day=1)
 
 
 def _front() -> str:
@@ -65,14 +83,16 @@ def _top(events, field, limit=5, min_events=1):
              "share": round(r["flagged"] / r["total"], 4)} for r in rows]
 
 
-def build_report(organization_id, start=None, end=None) -> dict:
+def build_report(organization_id, start=None, end=None, unit="week") -> dict:
+    """unit="week" compares with the 7 days before; unit="month" with the
+    previous calendar month and adds a week-by-week trend inside the month."""
     from apps.organizations.models import Organization
     from apps.traffic.models import TrafficEvent
     from apps.websites.models import Website
 
     if start is None or end is None:
         start, end = week_window()
-    prev_start = start - (end - start)
+    prev_start = _prev_month_start(start) if unit == "month" else start - (end - start)
 
     org = Organization.objects.get(pk=organization_id)
     sites = list(Website.objects.filter(organization_id=organization_id, is_system=False))
@@ -94,6 +114,16 @@ def build_report(organization_id, start=None, end=None) -> dict:
     campaigns = _top(cur, "session__utm_campaign", min_events=5)
     countries = _top(cur, "country", min_events=5)
 
+    trend = []
+    if unit == "month":
+        cursor = start
+        while cursor < end:
+            nxt = min(cursor + timedelta(days=7), end)
+            w = _totals(base.filter(created_at__gte=cursor, created_at__lt=nxt))
+            trend.append({"start": cursor.date().isoformat(), "events": w["events"],
+                          "flagged": w["flagged"], "quality": w["quality"]})
+            cursor = nxt
+
     monitor_sites = [s for s in sites if s.protection_mode == "monitor"]
     recs = []
     if t["would_have_acted"] and monitor_sites:
@@ -101,8 +131,8 @@ def build_report(organization_id, start=None, end=None) -> dict:
                     f"redirected {t['would_have_acted']:,} visitors. Review them in the Click Log; if they "
                     "look right, switch the site to Protect.")
     if t["quality"] is not None and p["quality"] is not None and t["quality"] <= p["quality"] - 0.10:
-        recs.append(f"Traffic quality fell from {p['quality']:.0%} to {t['quality']:.0%} week on week. "
-                    "Check whether a new campaign or source started last week.")
+        recs.append(f"Traffic quality fell from {p['quality']:.0%} to {t['quality']:.0%} {PERIOD_ON_PERIOD[unit]}. "
+                    f"Check whether a new campaign or source started {LAST_PERIOD_START[unit]}.")
     worst = next((s for s in sources if s["flagged"] >= 20 and s["share"] >= 0.4), None)
     if worst:
         recs.append(f"{worst['share']:.0%} of visits from “{worst['key']}” were flagged "
@@ -111,11 +141,12 @@ def build_report(organization_id, start=None, end=None) -> dict:
     if invalid_paid and cpc is None:
         recs.append("Set your average cost per click in Settings to see an estimated dollar exposure.")
     if not recs:
-        recs.append("Nothing needs your attention this week. We will keep scoring every visit.")
+        recs.append(f"Nothing needs your attention {THIS_PERIOD[unit]}. We will keep scoring every visit.")
 
     return {
         "organization": {"id": org.id, "name": org.name},
         "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "unit": unit, "trend": trend,
         "has_traffic": t["events"] > 0,
         "this_week": t, "last_week": p,
         "invalid_paid_clicks": invalid_paid,
@@ -131,7 +162,7 @@ def build_report(organization_id, start=None, end=None) -> dict:
 
 #: Preferences an unsubscribe link may switch off. A whitelist, so a token can
 #: never be made to flip some other setting.
-UNSUBSCRIBABLE = ("weekly_report", "high_risk")
+UNSUBSCRIBABLE = ("weekly_report", "monthly_report", "high_risk")
 
 
 def make_token(user, pref=PREF_KEY) -> str:
@@ -162,16 +193,16 @@ def unsubscribe_url(user, pref=PREF_KEY) -> str:
     return f"{_front()}/api/v1/reports/unsubscribe/?{TOKEN_KEY}={make_token(user, pref)}"
 
 
-def wants_report(user) -> bool:
-    """Default ON; the master email switch and the report switch both opt out."""
+def wants_report(user, pref=PREF_KEY) -> bool:
+    """Default ON; the master email switch and the report's own switch both opt out."""
     prefs = user.notification_prefs or {}
     return bool(user.is_active) and prefs.get("email", True) is not False \
-        and prefs.get(PREF_KEY, True) is not False
+        and prefs.get(pref, True) is not False
 
 
 # ---- the email ----------------------------------------------------------
 
-def _delta(cur, prev, pct=False):
+def _delta(cur, prev, pct=False, vs="last week"):
     if cur is None or prev is None:
         return ""
     d = cur - prev
@@ -179,7 +210,7 @@ def _delta(cur, prev, pct=False):
         return '<span style="color:#64748b;">no change</span>'
     up = d > 0
     txt = f"{abs(d) * 100:.0f} pts" if pct else f"{abs(d):,.0f}"
-    return f'<span style="color:#64748b;">{"▲" if up else "▼"} {txt} vs last week</span>'
+    return f'<span style="color:#64748b;">{"▲" if up else "▼"} {txt} vs {vs}</span>'
 
 
 def _tile(label, value, sub=""):
@@ -194,19 +225,23 @@ def render(report: dict, user=None):
     """(subject, body_html) for one recipient."""
     from django.utils.html import escape
     t, p = report["this_week"], report["last_week"]
+    unit = report.get("unit", "week")
+    month = unit == "month"
+    vs = LAST_PERIOD_START[unit]
     org = escape(report["organization"]["name"])
     q = t["quality"]
     quality = f"{q:.0%}" if q is not None else "–"
     start = datetime.fromisoformat(report["period"]["start"])
     end = datetime.fromisoformat(report["period"]["end"]) - timedelta(days=1)
-    span = f"{start:%d %b} – {end:%d %b %Y}"
+    span = f"{start:%B %Y}" if month else f"{start:%d %b} – {end:%d %b %Y}"
 
-    subject = f"{report['organization']['name']}: {quality} of this week's traffic was clean, {t['flagged']:,} visits flagged"
+    subject = (f"{report['organization']['name']}: {quality} of {THIS_PERIOD[unit].replace('this', 'last') if month else 'this week'}'s "
+               f"traffic was clean, {t['flagged']:,} visits flagged")
 
     tiles = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-             + _tile("Visits analysed", f"{t['events']:,}", _delta(t["events"], p["events"]))
-             + _tile("Traffic quality", quality, _delta(q, p["quality"], pct=True))
-             + _tile("Flagged", f"{t['flagged']:,}", _delta(t["flagged"], p["flagged"]))
+             + _tile("Visits analysed", f"{t['events']:,}", _delta(t["events"], p["events"], vs=vs))
+             + _tile("Traffic quality", quality, _delta(q, p["quality"], pct=True, vs=vs))
+             + _tile("Flagged", f"{t['flagged']:,}", _delta(t["flagged"], p["flagged"], vs=vs))
              + '</tr></table>')
 
     actions = ""
@@ -216,7 +251,7 @@ def render(report: dict, user=None):
         actions += (f"<li><b>{t['would_have_acted']:,}</b> visits <i>would have been</i> blocked or redirected on "
                     "monitor-only sites. Nobody was turned away.</li>")
     if not actions:
-        actions = "<li>Your rules did not need to block or redirect anyone this week.</li>"
+        actions = "<li>Your rules did not need to block or redirect anyone {'last month' if month else 'this week'}.</li>"
 
     def table(title, rows):
         if not rows:
@@ -232,6 +267,21 @@ def render(report: dict, user=None):
                 f'<td style="padding:4px 8px;text-align:right;">Flagged / visits</td>'
                 f'<td style="padding:4px 8px;text-align:right;">Share</td></tr>{body}</table>')
 
+    trend = ""
+    if month and report.get("trend") and any(w["events"] for w in report["trend"]):
+        rows = "".join(
+            f'<tr><td style="padding:6px 8px;border-top:1px solid #e2e8f0;">Week of {datetime.fromisoformat(w["start"]):%d %b}</td>'
+            f'<td style="padding:6px 8px;border-top:1px solid #e2e8f0;text-align:right;">{w["events"]:,}</td>'
+            f'<td style="padding:6px 8px;border-top:1px solid #e2e8f0;text-align:right;">{w["flagged"]:,}</td>'
+            f'<td style="padding:6px 8px;border-top:1px solid #e2e8f0;text-align:right;">'
+            f'{"–" if w["quality"] is None else format(w["quality"], ".0%")}</td></tr>' for w in report["trend"])
+        trend = ('<h3 style="margin:22px 0 6px;font-size:14px;color:#0f172a;">Week by week</h3>'
+                 '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">'
+                 '<tr style="color:#64748b;font-size:11px;"><td style="padding:4px 8px;">Week</td>'
+                 '<td style="padding:4px 8px;text-align:right;">Visits</td>'
+                 '<td style="padding:4px 8px;text-align:right;">Flagged</td>'
+                 f'<td style="padding:4px 8px;text-align:right;">Quality</td></tr>{rows}</table>')
+
     exposure = ""
     if report["estimated_exposure"] is not None and report["invalid_paid_clicks"]:
         exposure = (f'<p style="margin:18px 0 0;padding:12px 14px;background:#fffbeb;border-radius:12px;color:#92400e;font-size:13px;">'
@@ -245,20 +295,22 @@ def render(report: dict, user=None):
            f'<td style="background:#2563eb;border-radius:999px;"><a href="{front}/dashboard" '
            f'style="display:inline-block;padding:13px 28px;color:#fff;font-weight:700;font-size:15px;text-decoration:none;">'
            f'Open your dashboard</a></td></tr></table>')
-    unsub = unsubscribe_url(user) if user is not None else f"{front}/dashboard/settings"
+    pref = MONTHLY_PREF_KEY if month else PREF_KEY
+    unsub = unsubscribe_url(user, pref) if user is not None else f"{front}/dashboard/settings"
 
-    body = (f'<h2 style="margin:0 0 4px;font-size:20px;">Your weekly traffic report</h2>'
+    body = (f'<h2 style="margin:0 0 4px;font-size:20px;">Your {'monthly' if month else 'weekly'} traffic report</h2>'
             f'<p style="margin:0 0 16px;color:#64748b;font-size:13px;">{org} &middot; {span}</p>'
             + tiles +
             f'<p style="margin:14px 0 4px;font-size:13px;color:#475569;">&ldquo;Flagged&rdquo; means we scored a visit as '
             f'not human. It is a reason to look, not proof of fraud. Verified search crawlers are not counted.</p>'
             f'<ul style="margin:12px 0 0;padding-left:20px;font-size:14px;">{actions}</ul>'
+            + trend
             + exposure
             + table("Sources with the most flagged visits", report["top_sources"])
             + table("Campaigns with the most flagged visits", report["top_campaigns"])
             + table("Countries with the most flagged visits", report["top_countries"])
             + f'<h3 style="margin:22px 0 6px;font-size:14px;">What to do next</h3><ul style="margin:0;padding-left:20px;font-size:14px;">{recs}</ul>'
             + btn
-            + f'<p style="margin:16px 0 0;font-size:12px;color:#64748b;">You get this every Monday. '
-              f'<a href="{unsub}" style="color:#2563eb;">Stop the weekly report</a> or change it any time in Settings &rarr; Notifications.</p>')
+            + f'<p style="margin:16px 0 0;font-size:12px;color:#64748b;">{'You get this on the first of each month.' if month else 'You get this every Monday.'} '
+              f'<a href="{unsub}" style="color:#2563eb;">Stop the {'monthly' if month else 'weekly'} report</a> or change it any time in Settings &rarr; Notifications.</p>')
     return subject, body

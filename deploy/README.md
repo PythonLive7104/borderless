@@ -112,6 +112,7 @@ Celery was removed to save RAM, so these run from host cron:
 45 4 * * *  docker compose -f docker-compose.prod.yml exec -T backend python manage.py enforce_private_domains
 0 */6 * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py check_safebrowsing
 0 8 * * 1   docker compose -f docker-compose.prod.yml exec -T backend python manage.py send_weekly_reports
+0 9 1 * *   docker compose -f docker-compose.prod.yml exec -T backend python manage.py send_monthly_reports
 */15 * * * * docker compose -f docker-compose.prod.yml exec -T backend python manage.py check_traffic_alerts
 ```
 
@@ -122,6 +123,11 @@ It skips locked workspaces, weeks with no traffic and anyone who opted out
 (Settings → Notifications, or the one-click link in the email). On first deploy
 run it with `--dry-run` to see the recipient list. It uses the same
 `DEFAULT_FROM_EMAIL`/SMTP settings as every other email.
+
+`send_monthly_reports` works the same way for the previous full calendar month
+(UTC), run on the 1st. It adds a week-by-week trend and compares with the month
+before. It has its own opt-out (Settings → Notifications, "Monthly protection
+report"), and `--dry-run` / `--org <id>` behave as above.
 
 `check_traffic_alerts` looks for a sudden jump in flagged visits (vs the
 workspace's own hourly norm), a 24-hour traffic-quality drop, and single IPs

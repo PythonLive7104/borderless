@@ -25,6 +25,7 @@ const PREF_META: Record<NotificationToggle, { label: string; desc: string }> = {
   usage: { label: "Usage limit alerts", desc: "Warnings at 70%, 85% and 100% of your monthly events." },
   conversions: { label: "Conversion alerts", desc: "A note each time a conversion is recorded." },
   weekly_report: { label: "Weekly traffic report", desc: "A Monday summary of traffic quality, flagged visits and what to do next." },
+  monthly_report: { label: "Monthly protection report", desc: "On the 1st: last month's traffic quality, a week-by-week trend, top flagged sources and what to do next." },
 };
 
 // A modern section row: description on the left, control on the right.
@@ -208,7 +209,7 @@ function SecurityTab({ onSaved }: { onSaved: () => void }) {
 
 function NotificationsTab({ onSaved }: { onSaved: () => void }) {
   const { user } = useAuth();
-  const [prefs, setPrefs] = useState<NotificationPrefs>(user?.notification_prefs || { email: true, high_risk: true, usage: true, conversions: false, weekly_report: true });
+  const [prefs, setPrefs] = useState<NotificationPrefs>(user?.notification_prefs || { email: true, high_risk: true, usage: true, conversions: false, weekly_report: true, monthly_report: true });
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);

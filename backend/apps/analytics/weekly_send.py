@@ -12,6 +12,7 @@ log = logging.getLogger("analytics.weekly_report")
 
 
 def send_to(user, report) -> bool:
+    pref = wr.MONTHLY_PREF_KEY if report.get("unit") == "month" else wr.PREF_KEY
     """Send one branded multipart report. Never raises: one bad address must not
     stop the rest of the batch."""
     try:
@@ -21,7 +22,7 @@ def send_to(user, report) -> bool:
         msg.attach_alternative(html, "text/html")
         # One-click unsubscribe (RFC 8058), which Gmail and Yahoo now expect from
         # senders of recurring mail.
-        url = wr.unsubscribe_url(user)
+        url = wr.unsubscribe_url(user, pref)
         msg.extra_headers["List-Unsubscribe"] = f"<{url}>, <mailto:{settings.DEFAULT_FROM_EMAIL}?subject=unsubscribe>"
         msg.extra_headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
         msg.send(fail_silently=False)
