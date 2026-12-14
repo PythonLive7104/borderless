@@ -874,9 +874,36 @@ export interface BtcPayment {
 
 // ---- staff admin ----
 export interface AdminOverview {
-  users: number; organizations: number; active_subscriptions: number; mrr: number;
-  events_processed: number; conversions: number; websites: number; campaigns: number;
-  api_keys: number; subscriptions_by_plan: Record<string, number>;
+  days: number;
+  users: { total: number; verified: number; new: number };
+  workspaces: { total: number; with_traffic: number };
+  paying: { customers: number; mrr: number; avg_per_customer: number;
+            by_plan: Record<string, number>; by_interval: Record<string, number> };
+  cash: { collected: number; payments: number };
+  trials: { running: number; ended: number; converted: number };
+  renewals: { had_access_at_start: number; did_not_renew: number };
+  agency: { accounts: number; covered_workspaces: number };
+  websites: { total: number; with_traffic: number };
+  traffic: { events: number; flagged: number; blocked: number };
+  referrals: {
+    signups: number; credit_earned: number; partners_approved: number; partners_pending: number;
+    partner_commission_in_period: number; partner_payable_now: number; partner_paid_in_period: number;
+  };
+  notes: Record<string, string>;
+}
+
+/** Download the overview metrics as CSV (staff only). */
+export async function downloadAdminMetrics(days: number): Promise<boolean> {
+  const res = await fetch(`/api/admin/overview/?days=${days}&export=csv`, {
+    headers: tokens.access ? { Authorization: `Bearer ${tokens.access}` } : {},
+  });
+  if (!res.ok) return false;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = `trynobot-metrics-${days}d.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  return true;
 }
 export interface AdminUser { id: number; email: string; name: string; is_verified: boolean; is_staff: boolean; orgs: number; date_joined: string; source: string; paid: boolean; }
 export interface AdminOrg { id: number; name: string; owner: string; members: number; websites: number; plan: string; status: string; created_at: string; }
@@ -900,7 +927,7 @@ export interface AdminTools { days: number; tools: AdminToolRow[]; }
 export const adminApi = {
   tools: (days = 30) => http.get<AdminTools>(`/admin/tools/?days=${days}`),
   funnel: (days = 30) => http.get<AdminFunnel>(`/admin/funnel/?days=${days}`),
-  overview: () => http.get<AdminOverview>("/admin/overview/"),
+  overview: (days = 30) => http.get<AdminOverview>(`/admin/overview/?days=${days}`),
   users: () => http.get<AdminUser[]>("/admin/users/"),
   organizations: () => http.get<AdminOrg[]>("/admin/organizations/"),
   subscriptions: () => http.get<AdminSub[]>("/admin/subscriptions/"),

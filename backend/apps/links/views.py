@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.organizations.models import OrganizationMember
-from .abuse import extract_slug, process_report
+from .abuse import extract_slug, find_reported_link, process_report
 from .models import AbuseReport, ShortDomain, ShortLink
 from .serializers import ShortDomainSerializer, ShortLinkSerializer
 from .sync import publish_link, unpublish_link, scan_and_flag
@@ -227,11 +227,25 @@ class AbuseReportView(views.APIView):
         if reason not in AbuseReport.Reason.values:
             reason = AbuseReport.Reason.OTHER
 
+        # The link is compulsory. A report with no identifiable link can't be
+        # acted on, so reject it here (the reporter can fix it) instead of saving
+        # a report staff have nothing to do with. Both failures say what to do.
         slug = extract_slug(reported_url)
+        inbox = getattr(settings, "ABUSE_EMAIL", "")
+        email_hint = f" If you can't, email {inbox}." if inbox else ""
+        if not slug:
+            return Response({"detail": "That doesn't look like one of our redirect links. Paste the "
+                                       "whole link, or just its slug: the letters after the last slash "
+                                       "(for example https://trynb.cc/aB3xK9, or aB3xK9)." + email_hint}, status=400)
+        link = find_reported_link(reported_url)
+        if not link:
+            return Response({"detail": "We couldn't find that link. It may already have been removed, "
+                                       "or the address may be mistyped. Check it and try again." + email_hint},
+                            status=400)
         report = AbuseReport.objects.create(
             reported_url=reported_url,
             slug=slug,
-            link=ShortLink.objects.filter(slug=slug).first() if slug else None,
+            link=link,
             reason=reason,
             details=(request.data.get("details") or "").strip()[:5000],
             reporter_email=(request.data.get("email") or "").strip()[:254],

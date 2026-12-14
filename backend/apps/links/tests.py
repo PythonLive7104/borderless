@@ -126,11 +126,56 @@ class AbuseReportEndpointTest(AbuseReportBase):
         self.assertEqual(
             AbuseReport.objects.filter(status=AbuseReport.Status.NEW).count(), 4)
 
-    def test_unmatched_url_is_still_recorded(self):
-        r = self.report(url="https://evil.example/whatever")
+    def test_a_report_without_an_identifiable_link_is_rejected(self):
+        """The link is compulsory: staff cannot act on a report that doesn't name one."""
+        for bad in ("https://evil.example/whatever",      # not our domain
+                    f"{SHORT}/",                           # our domain, no slug
+                    "just some text about a scam",        # not a link at all
+                    "Introducing a business growth platform!"):
+            r = self.report(url=bad)
+            self.assertEqual(r.status_code, 400, bad)
+            self.assertIn("link", r.json()["detail"].lower())
+        self.assertEqual(AbuseReport.objects.count(), 0)
+
+    def test_admin_list_shows_the_slug_and_a_link_to_the_short_link(self):
+        from django.contrib.auth import get_user_model
+        self.report()                                              # matched
+        AbuseReport.objects.create(reported_url="old text report", reason="phishing")   # pre-change, no slug
+        su = get_user_model().objects.create_superuser(username="su", email="su@x.example", password="x12345678")
+        self.c.force_login(su)
+        page = self.c.get("/admin/links/abusereport/").content.decode()
+        self.assertIn("aB3xK9", page)                              # slug column
+        self.assertIn(f"/admin/links/shortlink/{self.link.id}/change/", page)   # jump to the link
+        self.assertIn("none given", page)                          # old report: honest, not blank
+        rid = AbuseReport.objects.filter(link=self.link).first().id
+        detail = self.c.get(f"/admin/links/abusereport/{rid}/change/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn("phish.example", detail.content.decode())    # where it goes
+
+    def test_a_slug_that_does_not_exist_is_rejected(self):
+        r = self.report(url=f"{SHORT}/doesNotExist1")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("couldn't find", r.json()["detail"])
+        self.assertEqual(AbuseReport.objects.count(), 0)
+
+    def test_the_rejection_points_to_the_abuse_inbox(self):
+        r = self.report(url="nonsense")
+        self.assertIn("abuse@trynobot.com", r.json()["detail"])
+
+    def test_a_bare_slug_still_works(self):
+        r = self.report(url="aB3xK9")
         self.assertEqual(r.status_code, 201)
-        self.assertFalse(r.json()["matched"])
-        self.assertEqual(AbuseReport.objects.count(), 1)
+        self.assertEqual(AbuseReport.objects.get().link_id, self.link.id)
+
+    def test_the_domain_is_used_to_pick_between_identical_slugs(self):
+        other_org = _workspace("other@acme.example")
+        theirs = ShortLink.objects.create(
+            domain=_domain(host="other.cc"), organization=other_org, slug="aB3xK9",
+            destination_url="https://fine.example", active=True)
+        with override_settings(SHORTLINK_BASE=SHORT):
+            r = self.report(url="https://other.cc/aB3xK9")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(AbuseReport.objects.get().link_id, theirs.id)
 
     def test_rate_limited_reporter_is_told_to_email_instead(self):
         with patch("apps.links.views._rate_limited", return_value=True):

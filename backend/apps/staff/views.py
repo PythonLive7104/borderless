@@ -17,26 +17,30 @@ User = get_user_model()
 
 
 class AdminOverviewView(views.APIView):
+    """Business metrics for a period (?days=7|30|90|365). ?export=csv downloads them.
+
+    Definitions live in apps.staff.metrics; read them before quoting a number.
+    The legacy keys (mrr, active_subscriptions, ...) are kept so nothing that
+    read them breaks, but they now carry the CORRECT figures."""
     permission_classes = [IsAdminUser]
 
     def get(self, request):
-        subs = Subscription.objects.exclude(status="canceled").select_related("plan")
-        mrr = sum(s.plan.price for s in subs)
-        by_plan = {}
-        for s in subs:
-            by_plan[s.plan.name] = by_plan.get(s.plan.name, 0) + 1
-        return Response({
-            "users": User.objects.count(),
-            "organizations": Organization.objects.count(),
-            "active_subscriptions": subs.count(),
-            "mrr": mrr,
-            "events_processed": TrafficEvent.objects.count(),
-            "conversions": Conversion.objects.count(),
-            "websites": Website.objects.count(),
-            "campaigns": Campaign.objects.count(),
-            "api_keys": APIKey.objects.filter(revoked=False).count(),
-            "subscriptions_by_plan": by_plan,
-        })
+        from django.http import HttpResponse
+
+        from . import metrics
+        m = metrics.build(metrics.clamp_days(request.query_params.get("days")))
+        if request.query_params.get("export") == "csv":
+            import csv
+            resp = HttpResponse(content_type="text/csv")
+            resp["Content-Disposition"] = f'attachment; filename="trynobot-metrics-{m["days"]}d.csv"'
+            w = csv.writer(resp)
+            w.writerow(["metric", "value"])
+            w.writerows(metrics.to_rows(m))
+            return resp
+        m["mrr"] = m["paying"]["mrr"]
+        m["active_subscriptions"] = m["paying"]["customers"]
+        m["subscriptions_by_plan"] = m["paying"]["by_plan"]
+        return Response(m)
 
 
 class AdminUsersView(views.APIView):

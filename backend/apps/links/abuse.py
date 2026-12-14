@@ -80,6 +80,34 @@ def extract_slug(value: str) -> str:
     return slug if SLUG_RE.match(slug) else ""
 
 
+def extract_host(value: str) -> str:
+    """The domain the reporter pasted, if there was one ("" for a bare slug or path).
+
+    The same slug can exist on more than one of our domains, so a report that
+    names the domain has to be matched on it, or it could point at someone
+    else's link."""
+    v = (value or "").strip()
+    if "//" in v:
+        return (urlparse(v).hostname or "").lower()
+    if "/" in v and not v.startswith("/"):
+        return v.split("/", 1)[0].lower()
+    return ""
+
+
+def find_reported_link(value: str):
+    """The ShortLink a reporter's pasted text points at, or None.
+
+    Both the slug and (when given) the domain must match."""
+    slug = extract_slug(value)
+    if not slug:
+        return None
+    qs = ShortLink.objects.filter(slug=slug)
+    host = extract_host(value)
+    if host:
+        qs = qs.filter(domain__host__iexact=host)
+    return qs.first()
+
+
 def process_report(report: AbuseReport) -> dict:
     """Act on a freshly saved report. Returns a short summary for the response."""
     link = report.link

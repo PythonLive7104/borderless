@@ -336,12 +336,39 @@ class ShortLinkAdmin(admin.ModelAdmin):
 @admin.register(AbuseReport)
 class AbuseReportAdmin(admin.ModelAdmin):
     """Triage queue. Default view is the open reports, newest first."""
-    list_display = ("created_at", "reason", "slug", "status", "auto_disabled",
-                    "reporter_email", "link_active")
+    list_display = ("created_at", "reason", "reported_slug", "open_link", "reported_text",
+                    "status", "auto_disabled", "reporter_email", "link_active")
     list_filter = ("status", "reason", "auto_disabled")
     search_fields = ("slug", "reported_url", "reporter_email", "details")
-    readonly_fields = ("created_at", "scan_result", "reporter_ip", "reported_url", "slug")
+    readonly_fields = ("created_at", "scan_result", "reporter_ip", "reported_url", "slug",
+                       "open_link", "link_destination")
     actions = ("disable_links", "dismiss_reports")
+
+    @admin.display(description="Slug", ordering="slug")
+    def reported_slug(self, obj):
+        return obj.slug or "none given"
+
+    @admin.display(description="Reported link")
+    def open_link(self, obj):
+        """The matched short link, with a jump to its admin page, where it can be
+        edited, disabled or deleted straight away."""
+        if not obj.link_id:
+            return "not matched"
+        from django.urls import reverse
+        from django.utils.html import format_html
+        host = obj.link.domain.host if obj.link.domain_id else ""
+        return format_html('<a href="{}">{}/{}</a>',
+                           reverse("admin:links_shortlink_change", args=[obj.link_id]),
+                           host, obj.link.slug)
+
+    @admin.display(description="Where the link goes")
+    def link_destination(self, obj):
+        return obj.link.destination_url if obj.link_id else "-"
+
+    @admin.display(description="What the reporter pasted")
+    def reported_text(self, obj):
+        t = obj.reported_url or ""
+        return (t[:60] + "…") if len(t) > 60 else t
 
     @admin.display(boolean=True, description="Link live?")
     def link_active(self, obj):

@@ -84,14 +84,15 @@ export default function ReportAbuse() {
           ) : (
             <form className="card shadow-soft space-y-4 p-7" onSubmit={submit}>
               <div>
-                <label className="mb-1.5 block text-sm font-semibold">The link you received</label>
+                <label className="mb-1.5 block text-sm font-semibold">The link or slug you received</label>
                 <input
                   required value={url} onChange={(e) => setUrl(e.target.value)}
                   placeholder="https://trynb.cc/aB3xK9"
                   className="w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 />
                 <p className="mt-1.5 text-xs text-fg-muted">
-                  Paste the whole link. Don't visit it again to check.
+                  Required. Paste the whole link, or just its slug (the letters after the last slash, like aB3xK9),
+                  so we can find and disable the right one. Don't visit it again to check.
                 </p>
               </div>
 
