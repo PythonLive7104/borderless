@@ -70,7 +70,7 @@ class Plan(models.Model):
         ordering = ["sort"]
 
     def __str__(self):
-        return f"{self.name} (${self.price}/wk)"
+        return self.name   # NOT the price: it varies by billing interval (weekly/monthly/yearly)
 
     def _cap_for(self, interval: str, weekly: int, monthly: int, yearly: int) -> int:
         """Resolve a per-interval cap, falling back down the ladder.

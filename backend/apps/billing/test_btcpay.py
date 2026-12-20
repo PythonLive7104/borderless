@@ -330,3 +330,25 @@ class BlackFridayBtcTest(TestCase):
         self.assertEqual(self._start(promo_code="nope").status_code, 400)
         with override_settings(BLACKFRIDAY_ENDS="2000-01-01"):
             self.assertEqual(self._start(promo_code="BF8899").status_code, 400)
+
+
+class SubscriptionAdminBillingColumnTest(TestCase):
+    """The admin list must show the interval a customer actually bought. It used
+    to print Plan.__str__, which always said "$25/wk" — even for monthly buyers."""
+
+    def test_billing_column_shows_the_real_interval_and_price(self):
+        from django.contrib import admin
+        from apps.billing.admin import SubscriptionAdmin
+        org = create_workspace(_user("adm@col.example"), "Acme")
+        plan = Plan.objects.get(slug="pro")
+        sub = Subscription.objects.get(organization=org)
+        sub.plan, sub.status, sub.interval = plan, Subscription.Status.ACTIVE, "monthly"
+        sub.save()
+        a = SubscriptionAdmin(Subscription, admin.site)
+        self.assertEqual(a.plan_name(sub), "Pro")
+        self.assertEqual(a.billing(sub), f"Monthly · ${plan.price_monthly}/mo")
+        self.assertNotIn("/wk", str(plan))
+        sub.interval = "yearly"
+        self.assertEqual(a.billing(sub), f"Yearly · ${plan.price_yearly}/yr")
+        sub.status = Subscription.Status.TRIALING
+        self.assertEqual(a.billing(sub), "Trial")

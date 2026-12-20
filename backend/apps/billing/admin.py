@@ -16,9 +16,25 @@ class PlanAdmin(admin.ModelAdmin):
 
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
-    list_display = ("organization", "plan", "status", "comped", "period_start", "period_end")
-    list_filter = ("status", "comped")
+    # "plan" alone prints Plan.__str__, which always shows the WEEKLY price
+    # ("$25/wk") whatever the customer bought. These two columns show what the
+    # subscription is actually on.
+    list_display = ("organization", "plan_name", "billing", "status", "comped",
+                    "period_start", "period_end")
+    list_filter = ("status", "interval", "comped", "plan")
+    list_select_related = ("organization", "plan")
     actions = ("mark_comped", "mark_paid")
+
+    @admin.display(description="Plan", ordering="plan__sort")
+    def plan_name(self, obj):
+        return obj.plan.name
+
+    @admin.display(description="Billing", ordering="interval")
+    def billing(self, obj):
+        if obj.status == obj.Status.TRIALING:
+            return "Trial"
+        unit = {"weekly": "wk", "monthly": "mo", "yearly": "yr"}.get(obj.interval, obj.interval)
+        return f"{obj.get_interval_display()} · ${obj.plan.price_for(obj.interval)}/{unit}"
 
     @admin.action(description="Mark as comped (given free, not counted as a customer)")
     def mark_comped(self, request, queryset):
