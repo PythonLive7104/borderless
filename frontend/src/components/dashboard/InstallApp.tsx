@@ -45,7 +45,7 @@ export default function InstallApp() {
 
   return (
     <div className="card shadow-soft mt-6 flex flex-wrap items-center gap-4 border-brand/30 p-4">
-      <img src="/icon-192.png" alt="" width={44} height={44} className="rounded-xl" />
+      <img src="/icon-192.png?v=3" alt="" width={44} height={44} className="rounded-xl" />
       <div className="min-w-0 flex-1 basis-56">
         <div className="text-sm font-bold">Keep TryNoBot on your home screen</div>
         <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
