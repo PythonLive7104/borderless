@@ -150,7 +150,17 @@ def renew(purchase: PrivateDomainPurchase) -> ShortDomain | None:
         p.fulfilled_at = timezone.now()
         p.save(update_fields=["domain", "status", "fulfilled_at"])
         _mirror(purchase, p)
-        return domain
+    # Outside the transaction (it talks to Redis and the edge). A lapsed domain's
+    # links were withdrawn when the term ran out; renewing is what turns them
+    # back on. Harmless for a domain that never lapsed — publishing is idempotent.
+    _republish_links(domain)
+    return domain
+
+
+def _republish_links(domain) -> None:
+    from .sync import publish_link
+    for link in domain.links.all():
+        publish_link(link)
 
 
 def mark_paid(purchase: PrivateDomainPurchase) -> ShortDomain | None:

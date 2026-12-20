@@ -110,10 +110,17 @@ class ShortDomain(models.Model):
 
         Unsold private stock belongs to neither and is deliberately excluded —
         a domain someone paid for must not be usable by anyone else.
+
+        A private domain whose paid term has run out is excluded too: it stays
+        in the workspace (see private_for, which the renew screen uses), but it
+        cannot be picked for a new link until the owner renews.
         """
         from django.db.models import Q
+        from django.utils import timezone as tz
+        own = Q(organization_id=organization_id) & (
+            Q(private_until__isnull=True) | Q(private_until__gte=tz.now()))
         return cls.objects.filter(active=True, verified_at__isnull=False).filter(
-            Q(is_shared=True, organization__isnull=True) | Q(organization_id=organization_id))
+            Q(is_shared=True, organization__isnull=True) | own)
 
     # Health states that make a domain unfit to sell. Both mean the buyer would
     # be paying for something that does not work: FLAGGED puts a browser

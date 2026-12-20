@@ -235,7 +235,6 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
               const left = until ? Math.ceil((until.getTime() - Date.now()) / 86_400_000) : null;
               const lapsed = left !== null && left <= 0;
               const soon = left !== null && left > 0 && left <= 30;
-              const graceEnds = d.private_grace_ends ? new Date(d.private_grace_ends) : null;
               const tone = lapsed ? "text-red-600" : soon ? "text-amber-700" : "text-fg-dim";
               return (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
@@ -243,11 +242,9 @@ function PrivateDomainPanel({ priv, canManage, orgId, onChanged, perDomainCap }:
                     <div className="font-mono text-sm font-semibold">{d.host}</div>
                     <div className={`text-xs ${tone}`}>
                       {left === null ? "Active" : lapsed ? (
-                        graceEnds && graceEnds > new Date()
-                          // Say when the links die, not just that it lapsed. The
-                          // grace period is the only part that is still urgent.
-                          ? `Expired — your links stop working on ${graceEnds.toLocaleDateString()}`
-                          : "Expired — renew to start using it again"
+                        // Expired domains are never taken away: they stay in this
+                        // workspace with their links paused until renewed.
+                        "Expired — links paused. It stays in your workspace; renew to use it again"
                       ) : (
                         <>
                           <b>{left} {left === 1 ? "day" : "days"} left</b>

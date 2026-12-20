@@ -14,10 +14,11 @@ What it will NOT do on its own:
   * guess at domains an admin granted directly (no purchase record exists) —
     name those with --assign host=org-slug instead.
 
-Heads-up the report prints: a domain whose workspace has no live plan will be
-released again by enforce_private_domains once the grace period passes, because
-a private domain only runs alongside a live subscription. Restoring it is still
-allowed, but the owner has to be on a plan to keep it.
+Nothing releases a domain automatically any more (enforce_private_domains only
+pauses links on an expired term), so a restored domain stays with its owner. Use
+this once to hand back domains that were released before that change. A restore
+grants a fresh 365-day term; the owner's plan still has to be live for the links
+to serve, exactly as for any private domain.
 """
 from django.core.management.base import BaseCommand, CommandError
 
@@ -71,8 +72,7 @@ class Command(BaseCommand):
 
         for d, org, why in todo:
             lapsed = rentals.plan_lapsed_at(org.id)
-            note = ("  [plan lapsed: will be released again after grace unless they subscribe]"
-                    if lapsed else "")
+            note = "  [plan lapsed: links will not serve until they subscribe]" if lapsed else ""
             self.stdout.write(f"  {d.host:<28} -> {org.slug:<20} ({why}){note}")
             if opts["apply"]:
                 rentals.grant_to_org(d, org, days=days, notify=not opts["quiet"])

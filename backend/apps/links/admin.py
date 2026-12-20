@@ -136,13 +136,13 @@ class ShortDomainAdmin(admin.ModelAdmin):
             # 2027 says nothing about whether the customer is still paying.
             term = (f" (term to {obj.private_until:%Y-%m-%d})"
                     if obj.private_until else "")
-            return f"🔁 subscription lapsed — idle, ready to release{term}"
+            return f"🔁 subscription lapsed — idle (stays with owner){term}"
         if state == rentals.PAID:
             return f"✅ paid to {obj.private_until:%Y-%m-%d}"
         if state == rentals.GRACE:
-            return (f"⏳ lapsed {obj.private_until:%Y-%m-%d} — "
-                    f"links work until {obj.private_grace_ends:%Y-%m-%d}")
-        return f"🔁 lapsed {obj.private_until:%Y-%m-%d} — ready to release"
+            return (f"⏳ expired {obj.private_until:%Y-%m-%d} — links paused, "
+                    f"owner reminded until {obj.private_grace_ends:%Y-%m-%d}")
+        return f"🔁 expired {obj.private_until:%Y-%m-%d} — links paused, stays with owner"
 
     @admin.action(description="Release idle domain — back on sale, notifies the owner")
     def release_lapsed_rentals(self, request, queryset):

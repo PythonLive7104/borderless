@@ -63,9 +63,13 @@ def publish_link(link):
         # stock, or a domain now rented by somebody else — must be withdrawn,
         # or one customer's links would keep resolving on another's domain.
         d = link.domain if link.domain_id else None
+        #
+        # A private domain whose paid term has run out stops serving at once,
+        # with no grace: it stays in the workspace, but nothing resolves on it
+        # until the owner renews (purchases.renew republishes the links).
         entitled = bool(d and (
             (d.is_shared and d.organization_id is None)
-            or d.organization_id == link.organization_id))
+            or (d.organization_id == link.organization_id and not d.private_expired)))
         if not (d and d.usable and entitled):
             unpublish_link(link.slug, link.host())
             return

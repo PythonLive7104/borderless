@@ -1,5 +1,13 @@
 """Where a private-domain rental stands, and how it goes back on sale.
 
+POLICY (current): a domain stays in the workspace that bought it, permanently.
+When its paid term runs out its links are paused until the owner renews, and
+nothing automatic ever takes it back — enforce_private_domains no longer
+releases anything. The release machinery below (release_to_stock and the
+IDLE_STATES) is now only reachable through an explicit admin action. The rest of
+this docstring describes the original release-on-lapse design and is kept for
+the reasoning about states.
+
 A private domain is rented, not sold, and it is an add-on to a live plan rather
 than a substitute for one. So "is this domain idle?" has two halves, and the
 obvious one is the less reliable:
@@ -48,9 +56,9 @@ LABELS = {
     UNOWNED: "Not rented to anyone",
     NO_TERM: "Owned, no end date",
     PAID: "Paid up",
-    GRACE: "Lapsed — still in grace",
-    RELEASABLE: "Lapsed — ready to release",
-    IDLE_PLAN: "Subscription lapsed — idle, ready to release",
+    GRACE: "Expired — links paused, owner being reminded",
+    RELEASABLE: "Expired — links paused (stays with owner)",
+    IDLE_PLAN: "Subscription lapsed (stays with owner)",
 }
 
 # The states an admin may release without overriding anything.

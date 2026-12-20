@@ -375,26 +375,30 @@ class NightlyJobTest(TestCase):
             call_command("enforce_private_domains", stdout=out, stderr=StringIO(), **kw)
         return out.getvalue()
 
-    def test_a_lapsed_subscription_releases_the_domain(self):
+    def test_a_lapsed_subscription_never_releases_the_domain(self):
         gone = _org("cron@rentals.example")
         _lapse_plan(gone, GRACE + 3)
         _domain("croneidle.cc", gone, self.now + timedelta(days=300))
         self._run()
         d = ShortDomain.objects.get(host="croneidle.cc")
-        self.assertIsNone(d.organization_id)
-        self.assertFalse(d.is_shared)       # on sale, not in the shared pool
-        self.assertIn(d, ShortDomain.private_stock())
+        self.assertEqual(d.organization_id, gone.id)        # still theirs
+        self.assertNotIn(d, ShortDomain.private_stock())    # never offered to others
 
-    def test_it_warns_before_it_takes_it(self):
-        """Losing a domain with no notice is how a lapsed customer becomes an
-        angry one — the grace period exists to be used."""
+    def test_an_expired_term_is_never_released_however_old(self):
+        gone = _org("cronold@rentals.example")
+        _domain("cronold.cc", gone, self.now - timedelta(days=GRACE + 500))
+        self._run()
+        d = ShortDomain.objects.get(host="cronold.cc")
+        self.assertEqual(d.organization_id, gone.id)
+        self.assertNotIn(d, ShortDomain.private_stock())
+
+    def test_an_expired_term_reminds_the_owner_it_stays_theirs(self):
         from django.core import mail
         gone = _org("cronwarn@rentals.example")
-        _lapse_plan(gone, 2)
-        _domain("cronwarn.cc", gone, self.now + timedelta(days=300))
+        _domain("cronwarn.cc", gone, self.now - timedelta(days=2))
         self._run()
         self.assertIsNotNone(ShortDomain.objects.get(host="cronwarn.cc").organization_id)
-        self.assertTrue(any("about to be released" in m.subject for m in mail.outbox),
+        self.assertTrue(any("expired" in m.subject and "renew" in m.subject for m in mail.outbox),
                         [m.subject for m in mail.outbox])
 
     def test_a_paying_workspace_is_untouched(self):
@@ -405,11 +409,12 @@ class NightlyJobTest(TestCase):
 
     def test_dry_run_changes_nothing(self):
         gone = _org("crondry@rentals.example")
-        _lapse_plan(gone, GRACE + 3)
-        _domain("crondry.cc", gone, self.now + timedelta(days=300))
+        d = _domain("crondry.cc", gone, self.now - timedelta(days=2))
+        ShortLink.objects.create(organization=gone, domain=d, slug="dry",
+                                 destination_url="https://e.example")
         out = self._run(dry_run=True)
-        self.assertIn("would reclaim", out)
-        self.assertIn("subscription lapsed", out)
+        self.assertIn("would pause", out)
+        self.assertIn("would remind", out)
         self.assertIsNotNone(ShortDomain.objects.get(host="crondry.cc").organization_id)
 
 
@@ -427,9 +432,9 @@ class RentalColumnTest(TestCase):
             (_domain("unowned.cc"), "—"),
             (_domain("noterm.cc", self.org), "no end date"),
             (_domain("paid.cc", self.org, self.now + timedelta(days=5)), "paid to"),
-            (_domain("grace.cc", self.org, self.now - timedelta(days=1)), "links work until"),
+            (_domain("grace.cc", self.org, self.now - timedelta(days=1)), "links paused"),
             (_domain("done.cc", self.org, self.now - timedelta(days=GRACE + 1)),
-             "ready to release"),
+             "stays with owner"),
         ]
         for d, expected in cases:
             out = self.admin.rental(d)

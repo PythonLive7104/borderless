@@ -176,18 +176,39 @@ export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods,
               <div className="mt-1 text-xs text-fg-dim">{INTERVAL_DAYS[interval]} days of access</div>
             </div>
 
+            {/* Black Friday: same treatment as the code box on the plan cards,
+                so the offer looks the same wherever you pay. The code is checked
+                when the request starts, and the offer is kept even if the payment
+                is confirmed after the campaign ends. */}
             {promoApplies && (
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-fg-dim">Promo code</div>
+              <div className="overflow-hidden rounded-xl border border-amber-400/40 bg-gradient-to-br from-amber-500/10 via-orange-500/5 to-rose-500/10 p-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg leading-none">🎁</span>
+                  <span className="text-xs font-extrabold uppercase tracking-wide text-amber-600">Black Friday</span>
+                  {promo?.ends && (
+                    <span className="ml-auto rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                      Ends {new Date(`${promo.ends}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm text-fg-muted">
+                  Code{" "}
+                  <button type="button" title="Tap to use this code" onClick={() => setCode(promo?.code ?? "")}
+                    className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono font-bold text-amber-700 hover:bg-amber-500/25">
+                    {promo?.code}
+                  </button>{" "}
+                  gets you <b>{mult}× the period</b> — {mult} {INTERVAL_NOUN[interval]}s for the price of one.
+                </p>
                 <input value={code} onChange={(e) => setCode(e.target.value)}
                   placeholder="Enter promo code" aria-label="Black Friday promo code"
-                  className="mt-2 w-full rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm" />
+                  autoCapitalize="characters" spellCheck={false}
+                  className="mt-3 w-full rounded-lg border border-amber-400/40 bg-bg px-3 py-2 font-mono text-sm outline-none focus:border-amber-500" />
                 {typed && (
-                  <div className={`mt-1 text-xs ${codeValid ? "text-emerald-600" : "text-fg-dim"}`}>
+                  <p className={`mt-1.5 text-xs font-semibold ${codeValid ? "text-emerald-600" : "text-amber-600"}`}>
                     {codeValid
                       ? `✓ ${mult}× applied — ${INTERVAL_DAYS[interval] * mult} days of access for the same price`
                       : "Code will be checked when you continue."}
-                  </div>
+                  </p>
                 )}
               </div>
             )}

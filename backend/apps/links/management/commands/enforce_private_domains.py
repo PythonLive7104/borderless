@@ -1,29 +1,29 @@
-"""Keep private-domain rentals honest, without breaking live campaigns.
+"""Keep private-domain rentals honest: expired means paused, never taken away.
 
-A workspace stops being entitled to a private domain in two ways, and both
-release it:
+A private domain belongs to the workspace that bought it for good. This job
+never releases one, whatever the state of the term or the subscription.
 
-  * the rental term lapses (PRIVATE_DOMAIN_PERIOD_DAYS), or
-  * the workspace's subscription lapses. A private domain runs alongside a live
-    plan, never instead of one; once the plan is gone the engine stops serving
-    that workspace's links entirely, so the domain is reserved against a
-    customer who has left.
+What it does instead, for a domain whose paid term has run out:
 
-Either way the links keep working through a grace period and the owner is
-warned first — a redirect may already be printed on an ad or sitting in
-someone's inbox, so pulling it the moment a payment is late would break traffic
-the customer is paying for elsewhere. Only after grace does it go back on sale.
+  * withdraws the links from the redirect engine, so nothing resolves on it until
+    the owner renews (renewing republishes them — see purchases.renew). The
+    same rule is enforced at the moment of publishing (sync.publish_link), so a
+    link saved on an expired domain is never served either; this job is what
+    switches off the links that were already live when the term ended.
+  * reminds the owner by email for the first PRIVATE_GRACE_DAYS after the lapse.
+    That window is now only the reminder period — it is not a countdown to
+    losing the domain.
 
-The subscription half is deliberate and newer. Until it existed, a domain stayed
-locked to a workspace that had stopped paying for anything, and nothing short of
-hand-editing the row would free the name — made worse by the October 2026
-top-up, which extended every term by a free year and so left those domains
-looking paid up into 2027.
+It does NOT touch a domain whose subscription lapsed but whose term is still
+current: the engine already stops serving a workspace with no plan, and the
+domain stays theirs.
 
-Schedule daily (see deploy/README.md).
+Run it at least hourly so expired links stop promptly (see deploy/README.md);
+it is idempotent, so running it more often costs nothing.
+
+Putting a domain back on sale is an explicit operator action in the admin
+("Release idle domain"); nothing automatic does it any more.
 """
-from datetime import timedelta
-
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -32,7 +32,7 @@ from apps.links.models import ShortDomain
 
 
 class Command(BaseCommand):
-    help = "Remind, then reclaim, private domains whose rental has lapsed."
+    help = "Pause links on lapsed private domains and remind their owners. Never releases a domain."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true")
@@ -40,80 +40,54 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         from django.conf import settings
         from django.core.mail import send_mail
+        from apps.links.sync import publish_link
 
         now = timezone.now()
         dry = opts["dry_run"]
-        reminded = reclaimed = 0
+        reminded = paused = 0
+        front = settings.FRONTEND_URL.rstrip("/")
 
-        # No private_until filter: a domain whose workspace stopped paying is
-        # idle whether or not it carries a term, and the term is the weaker
-        # signal anyway — see apps.links.rentals.
         rented = ShortDomain.objects.filter(organization__isnull=False, is_shared=False
                                             ).select_related("organization")
         for d in rented:
-            owner = getattr(getattr(d, "organization", None), "owner", None)
-            email = getattr(owner, "email", "")
-            front = settings.FRONTEND_URL.rstrip("/")
             state = rentals.rental_state(d, now)
+            # Only a lapsed TERM matters here. A lapsed subscription with a live
+            # term is left alone: the domain stays theirs and the engine already
+            # stops serving the workspace.
+            if state not in (rentals.GRACE, rentals.RELEASABLE):
+                continue
 
-            if state in rentals.IDLE_STATES:
-                reclaimed += 1
-                why = ("subscription lapsed" if state == rentals.IDLE_PLAN
-                       else "grace period ended")
+            links = list(d.links.all())
+            if links:
+                paused += len(links)
                 if dry:
                     self.stdout.write(self.style.WARNING(
-                        f"  would reclaim {d.host} — {why} "
-                        f"({d.links.count()} link(s) would stop)"))
-                    continue
-                # The release itself — clear the owner and term, back to
-                # sellable stock, withdraw the links, tell the former owner —
-                # lives in apps.links.rentals, because an admin can also release
-                # a domain by hand from the Short domains page and the two must
-                # do the same thing. See that module for why it is only correct
-                # as a whole.
-                rentals.release_to_stock(d, reason=state)
-                self.stdout.write(self.style.WARNING(f"  reclaimed {d.host} — {why}"))
-                continue
+                        f"  would pause {len(links)} link(s) on {d.host} (expired "
+                        f"{d.private_until:%Y-%m-%d}; stays with {d.organization.slug})"))
+                else:
+                    for link in links:
+                        publish_link(link)      # entitlement fails while expired -> withdrawn
+                    self.stdout.write(f"  paused {len(links)} link(s) on {d.host} (expired)")
 
-            if state == rentals.GRACE:
-                reminded += 1
-                if dry:
-                    self.stdout.write(f"  would remind {d.host} (grace until {d.private_grace_ends:%Y-%m-%d})")
-                    continue
-                if email:
-                    send_mail(
-                        f"Your private domain {d.host} needs renewing",
-                        f"The rental on {d.host} has lapsed.\n\n"
-                        f"Your links are still working, and will keep working until "
-                        f"{d.private_grace_ends:%d %B}. After that the domain is released and "
-                        f"those links stop resolving.\n\n"
-                        f"Renew here: {front}/dashboard/links",
-                        settings.DEFAULT_FROM_EMAIL, [email], fail_silently=True)
-                continue
-
-            # Still current by the term — but the subscription may have lapsed
-            # within the grace period, in which case the domain is on its way to
-            # being released and the owner has not been told. Warning them is
-            # the whole reason there is a grace period at all; losing a domain
-            # with no notice is how a lapsed customer becomes an angry one.
-            lapsed_at = rentals.plan_lapsed_at(d.organization_id)
-            if lapsed_at is None:
-                continue
-            ends = lapsed_at + timedelta(days=rentals.domain_grace_days())
+            if state != rentals.GRACE:
+                continue                        # reminder period is over; stay quiet
             reminded += 1
+            owner = getattr(d.organization, "owner", None)
+            email = getattr(owner, "email", "")
             if dry:
-                self.stdout.write(f"  would warn {d.host} (subscription lapsed, "
-                                  f"released {ends:%Y-%m-%d})")
+                self.stdout.write(f"  would remind {d.host} "
+                                  f"(reminders until {d.private_grace_ends:%Y-%m-%d})")
                 continue
             if email:
                 send_mail(
-                    f"Your private domain {d.host} is about to be released",
-                    f"Your subscription has lapsed, so {d.host} is no longer in use "
-                    f"and your links on it are not running.\n\n"
-                    f"We will hold the domain for you until {ends:%d %B}. After that "
-                    f"it goes back on sale and anyone can take the name.\n\n"
-                    f"Start a plan again here: {front}/dashboard/billing",
+                    f"Your private domain {d.host} has expired — renew to use it again",
+                    f"The paid term on {d.host} ended on {d.private_until:%d %B %Y}, so "
+                    f"your links on it are paused.\n\n"
+                    f"The domain stays in your workspace — nobody else can have it. "
+                    f"Renew it and your links start working again straight away.\n\n"
+                    f"Renew here: {front}/dashboard/links",
                     settings.DEFAULT_FROM_EMAIL, [email], fail_silently=True)
 
         self.stdout.write(self.style.SUCCESS(
-            f"Done. {reminded} reminded, {reclaimed} reclaimed."))
+            f"Done. {paused} link(s) paused, {reminded} owner(s) reminded. "
+            f"No domain was released."))

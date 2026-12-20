@@ -930,40 +930,54 @@ class PrivateDomainRentalTest(TestCase):
         self.assertEqual(d.organization, self.org)     # still theirs
         self.assertIsNotNone(d.private_until)
 
-    def test_it_is_reclaimed_only_after_the_grace_period(self):
+    def test_an_expired_domain_is_never_taken_away(self):
+        """However long ago the term ended, the domain stays in the workspace and
+        never reaches the stock other customers can buy from."""
         d = self._pay()
-        d.private_until = timezone.now() - timedelta(days=ShortDomain.PRIVATE_GRACE_DAYS + 1)
+        d.private_until = timezone.now() - timedelta(days=ShortDomain.PRIVATE_GRACE_DAYS + 400)
         d.save()
         call_command("enforce_private_domains", verbosity=0)
         d.refresh_from_db()
-        self.assertIsNone(d.organization)
-        self.assertFalse(d.is_shared)                  # back to stock, not the public pool
-        self.assertEqual(ShortDomain.private_stock().count(), 1)
+        self.assertEqual(d.organization, self.org)
+        self.assertFalse(d.is_shared)
+        self.assertEqual(ShortDomain.private_stock().count(), 0)
 
-    def test_links_keep_working_through_the_grace_period(self):
-        import json
-        from apps.links.sync import _payload
+    def test_links_stop_the_moment_the_term_ends(self):
+        """No grace on USE: once expired, the domain does not serve until renewed."""
+        from apps.links.sync import publish_link
         d = self._pay()
         link = ShortLink.objects.create(organization=self.org, domain=d, slug="live",
                                         destination_url="https://e.example")
         d.private_until = timezone.now() - timedelta(days=1)
         d.save()
-        call_command("enforce_private_domains", verbosity=0)
-        link.refresh_from_db()
-        self.assertTrue(json.loads(_payload(link))["active"])
-
-    def test_a_reclaimed_domain_stops_serving_its_old_links(self):
-        from apps.links.sync import publish_link
-        d = self._pay()
-        link = ShortLink.objects.create(organization=self.org, domain=d, slug="gone",
-                                        destination_url="https://e.example")
-        d.private_until = timezone.now() - timedelta(days=ShortDomain.PRIVATE_GRACE_DAYS + 1)
-        d.save()
-        with patch("apps.links.sync.unpublish_link") as unpub:
+        with patch("apps.links.sync.unpublish_link") as unpub, \
+             patch("apps.links.sync._r") as redis:
             call_command("enforce_private_domains", verbosity=0)
             link.refresh_from_db()
             publish_link(link)
-        self.assertTrue(unpub.called)      # withdrawn: the domain isn't theirs any more
+        self.assertTrue(unpub.called)
+        redis.return_value.set.assert_not_called()
+
+    def test_an_expired_domain_cannot_be_chosen_for_new_links_but_can_be_renewed(self):
+        d = self._pay()
+        d.private_until = timezone.now() - timedelta(days=3)
+        d.save()
+        self.assertNotIn(d, ShortDomain.for_org(self.org.id))      # not selectable
+        self.assertIn(d, ShortDomain.private_for(self.org.id))     # still theirs, renewable
+
+    def test_renewing_turns_the_links_back_on(self):
+        from apps.links.sync import publish_link
+        d = self._pay()
+        link = ShortLink.objects.create(organization=self.org, domain=d, slug="back",
+                                        destination_url="https://e.example")
+        d.private_until = timezone.now() - timedelta(days=30)
+        d.save()
+        with patch("apps.links.sync._r") as redis:
+            publish_link(link)
+            redis.return_value.set.assert_not_called()             # paused while expired
+            self._renew(d)
+            self.assertTrue(redis.return_value.set.called)         # live again
+        self.assertIn(d, ShortDomain.for_org(self.org.id))
 
 
 class DomainEntitlementTest(TestCase):
@@ -1107,8 +1121,9 @@ class LapsedPlanSuspendsPrivateLinksTest(TestCase):
         self.domain.refresh_from_db()
         self.assertEqual(self.domain.organization, self.org)   # still in grace
 
-    def test_but_it_is_released_once_the_grace_period_is_over(self):
-        """The policy change, from the other side of the line."""
+    def test_and_it_is_still_theirs_long_after_the_grace_period(self):
+        """Domains are no longer released when a subscription lapses: the domain
+        stays with the workspace for good."""
         from apps.billing.models import Subscription
         sub = Subscription.objects.get(organization=self.org)
         sub.period_end = timezone.now() - timedelta(
@@ -1116,8 +1131,8 @@ class LapsedPlanSuspendsPrivateLinksTest(TestCase):
         sub.save()
         call_command("enforce_private_domains", verbosity=0)
         self.domain.refresh_from_db()
-        self.assertIsNone(self.domain.organization_id)
-        self.assertIn(self.domain, ShortDomain.private_stock())
+        self.assertEqual(self.domain.organization, self.org)
+        self.assertNotIn(self.domain, ShortDomain.private_stock())
 
 
 class DomainPoolSplitTest(TestCase):
