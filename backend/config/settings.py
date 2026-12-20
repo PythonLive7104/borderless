@@ -123,6 +123,14 @@ else:
         }
     }
 
+# Keep each worker thread's Postgres connection open between requests. Without
+# this Django opens and authenticates a brand-new connection for EVERY request,
+# which on a small, busy server is a visible slice of each API call — and the
+# dashboard makes a dozen of them on load. Health checks drop a connection the
+# server closed (a Postgres restart during deploy) instead of failing one request.
+DATABASES["default"]["CONN_MAX_AGE"] = int(os.getenv("DB_CONN_MAX_AGE", "60"))
+DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
+
 AUTH_USER_MODEL = "accounts.User"
 
 AUTH_PASSWORD_VALIDATORS = [

@@ -48,8 +48,6 @@ class OverviewView(views.APIView):
         since = timezone.now() - timedelta(days=days)
         qs = _events(request.user, request.query_params).filter(created_at__gte=since)
 
-        total = qs.count()
-
         # Verified search crawlers are held out of traffic quality.
         #
         # Googlebot is automated, so it scores around 50 and classifies as
@@ -64,25 +62,44 @@ class OverviewView(views.APIView):
         # ad_reviewer is only ever set alongside verified_crawler, so this one
         # filter covers both.
         crawler_q = Q(signals__contains=["verified_crawler"])
-        crawlers = qs.filter(crawler_q).count()
-        scored = qs.exclude(crawler_q)
-        scored_total = total - crawlers
+        scored_q = ~crawler_q
 
-        by_class = dict(scored.exclude(classification="").values_list("classification")
-                        .annotate(n=Count("id")).values_list("classification", "n"))
+        # ONE pass over the window, grouped by day, carrying every count the
+        # headline needs. This used to be about nine separate scans of the same
+        # rows (count, crawler count, per-class, conversions, per-day ...), three
+        # of them filtering on the JSON `signals` column, which no index can
+        # serve — roughly 2.5s at 300k events, re-run every poll. The totals are
+        # sums of the daily rows, so the chart and the headline cannot disagree.
+        per_day = list(
+            qs.annotate(d=TruncDate("created_at")).values("d")
+            .annotate(events=Count("id"),
+                      visitors=Count("visitor", distinct=True),
+                      human=Count("id", filter=Q(classification="human")),
+                      crawlers=Count("id", filter=crawler_q),
+                      conversions=Count("id", filter=Q(type="conversion")),
+                      c_human=Count("id", filter=Q(classification="human") & scored_q),
+                      c_suspicious=Count("id", filter=Q(classification="suspicious") & scored_q),
+                      c_bot=Count("id", filter=Q(classification="bot") & scored_q),
+                      c_fraud=Count("id", filter=Q(classification="fraud") & scored_q))
+            .order_by("d"))
+
+        total = sum(r["events"] for r in per_day)
+        crawlers = sum(r["crawlers"] for r in per_day)
+        scored_total = total - crawlers
+        conversions = sum(r["conversions"] for r in per_day)
+        by_class = {k: sum(r["c_" + k] for r in per_day)
+                    for k in ("human", "suspicious", "bot", "fraud")}
+        by_class = {k: v for k, v in by_class.items() if v}
         human = by_class.get("human", 0)
-        conversions = qs.filter(type="conversion").count()
-        visitors = qs.values("visitor").distinct().count()
-        sessions = qs.values("session").distinct().count()
+
+        # Distinct counts can't be summed across days (a visitor seen on two days
+        # is one visitor), so they need their own aggregate.
+        distinct = qs.aggregate(visitors=Count("visitor", distinct=True),
+                                sessions=Count("session", distinct=True))
+        visitors, sessions = distinct["visitors"], distinct["sessions"]
         revenue = float(_conversions(request.user, request.query_params)
                         .filter(created_at__gte=since).aggregate(s=Sum("revenue"))["s"] or 0)
 
-        # time series (per day)
-        per_day = (qs.annotate(d=TruncDate("created_at")).values("d")
-                   .annotate(events=Count("id"), visitors=Count("visitor", distinct=True),
-                             human=Count("id", filter=Q(classification="human")),
-                             crawlers=Count("id", filter=crawler_q))
-                   .order_by("d"))
         visitors_ts = [{"date": r["d"], "count": r["visitors"]} for r in per_day]
         # Same hold-out per day, or the chart would disagree with the headline.
         quality_ts = [{"date": r["d"],
