@@ -6,6 +6,7 @@ import { initAnalytics, storedConsent } from "./lib/analytics";
 import { initSelfTracker } from "./lib/selfTracker";
 import { captureAttribution, captureReferral } from "./lib/attribution";
 import { initPWA } from "./lib/pwa";
+import { tokens } from "./lib/api";
 
 if (storedConsent() === "granted") initAnalytics();
 // Before React renders, because this is the one moment the gclid is still in
@@ -19,6 +20,14 @@ initSelfTracker(); // we run our own bot protection on trynobot.com
 // Installability. Registers the service worker in production only and
 // captures the install prompt; does nothing at all where unsupported.
 initPWA();
+// A signed-in visitor opening the dashboard waits on /me and then the workspace
+// list before the router can ask for the dashboard code. Start downloading that
+// code now, in parallel; React.lazy reuses the same module, so nothing is fetched
+// twice. Only when a session exists, so visitors never pay for it.
+if (/^\/dashboard\/?$/.test(window.location.pathname) && tokens.access) {
+  import("./components/dashboard/DashboardLayout");
+  import("./pages/dashboard/Overview");
+}
 const root = document.getElementById("root")!;
 const app = (
   <React.StrictMode>

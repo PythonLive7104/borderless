@@ -37,8 +37,14 @@ server {
     include /etc/nginx/security-headers.inc;
 
     gzip on;
-    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
-    gzip_min_length 1024;
+    gzip_comp_level 6;
+    # Vary: Accept-Encoding lets a CDN/proxy cache both the compressed and plain copy.
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css text/xml application/xml application/javascript
+               text/javascript application/json application/manifest+json
+               application/xml+rss image/svg+xml;
+    gzip_min_length 512;
 
     # Renewal must work over HTTPS too. Behind a proxy with "Always Use HTTPS"
     # (Cloudflare's orange cloud), the ACME challenge is redirected to 443 —
@@ -79,6 +85,19 @@ server {
         root /usr/share/nginx/html; expires 1y;
         add_header Cache-Control "public, immutable";
         include /etc/nginx/security-headers.inc;   # add_header here drops the server-level set
+    }
+    # Brand icons/favicons/social card: referenced with ?v=N, so a long life is safe
+    # and a re-brand just bumps N. Exact names only: a broad *.png regex would
+    # outrank the /api/ proxy prefix and could swallow proxied images.
+    location ~ ^/(icon-192|icon-512|icon-maskable-512|apple-touch-icon|og-image|logo)\.png$ {
+        root /usr/share/nginx/html; expires 30d;
+        add_header Cache-Control "public";
+        include /etc/nginx/security-headers.inc;
+    }
+    location ~ ^/(favicon|logo)\.svg$ {
+        root /usr/share/nginx/html; expires 30d;
+        add_header Cache-Control "public";
+        include /etc/nginx/security-headers.inc;
     }
     # The service worker must never be cached.
     #

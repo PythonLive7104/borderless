@@ -26,11 +26,18 @@ function AppLoadingSkeleton() {
   );
 }
 
+// Routes that genuinely need the signed-in user before they can paint. Everything
+// else (the marketing site) renders at once: it is pre-rendered, and gating it
+// behind the auth request made the first client render a skeleton that did not
+// match the server HTML, so React threw the pre-rendered page away and repainted.
+const needsSession = () =>
+  typeof window !== "undefined" && /^\/(dashboard|admin)(\/|$)/.test(window.location.pathname);
+
 function AppShell() {
   const { loading: authLoading } = useAuth();
   const { loading: workspaceLoading } = useWorkspace();
 
-  if (authLoading || workspaceLoading) {
+  if (needsSession() && (authLoading || workspaceLoading)) {
     return <AppLoadingSkeleton />;
   }
 
