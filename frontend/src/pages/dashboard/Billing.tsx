@@ -366,6 +366,7 @@ export default function Billing() {
       {current && sub && (
         <BtcPayPanel orgId={current.id} plans={tiers} methods={payMethods}
           defaultPlan={sub.plan.slug} defaultInterval={interval}
+          promo={promo} initialCode={promoCode}
           enabled={!!payMethods?.methods.includes("bitcoin")} canManage={canManage} />
       )}
 

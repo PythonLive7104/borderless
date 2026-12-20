@@ -54,7 +54,7 @@ class BtcPaymentSerializer(serializers.ModelSerializer):
         model = BtcPayment
         fields = ["id", "kind", "plan_slug", "plan_name", "label", "interval",
                   "amount_usd", "address", "status", "tx_reference",
-                  "created_at", "reviewed_at"]
+                  "promo_code", "created_at", "reviewed_at"]
         read_only_fields = fields
 
     def get_label(self, obj):

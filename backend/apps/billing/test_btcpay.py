@@ -293,3 +293,40 @@ class DomainStartEndpointTest(TestCase):
         r = _client(analyst).post("/api/links/private-domain/btc/",
                                   {"organization": self.org.id}, format="json")
         self.assertEqual(r.status_code, 403)
+
+@override_settings(BTC_PAYMENT_ADDRESS=ADDR, BLACKFRIDAY_CODE="BF8899",
+                   BLACKFRIDAY_ENDS="2099-12-31", BLACKFRIDAY_MULTIPLIER=2)
+class BlackFridayBtcTest(TestCase):
+    """A BTC payment started with a valid code keeps the offer, even if an admin
+    confirms it after the campaign has ended."""
+
+    def setUp(self):
+        self.org = create_workspace(_user("bf@btc.example"), "Acme")
+        self.client_ = _client(self.org.owner)
+
+    def _start(self, **extra):
+        return self.client_.post("/api/billing/btc/start/", {
+            "organization": self.org.id, "plan": "pro", "interval": "monthly", **extra},
+            format="json")
+
+    def test_monthly_pro_with_code_doubles_period_even_after_campaign_ends(self):
+        r = self._start(promo_code="bf8899")
+        self.assertEqual(r.status_code, 201, r.content)
+        payment = BtcPayment.objects.get(pk=r.json()["id"])
+        self.assertEqual(payment.promo_code, "bf8899")
+        with override_settings(BLACKFRIDAY_ENDS="2000-01-01"):     # campaign over
+            self.assertTrue(btcpay.confirm(payment))
+        sub = Subscription.objects.get(organization=self.org)
+        days = (sub.period_end - sub.period_start).days
+        self.assertGreaterEqual(days, 59)                          # 2 x 30
+
+    def test_no_code_is_a_single_period(self):
+        payment = BtcPayment.objects.get(pk=self._start().json()["id"])
+        btcpay.confirm(payment)
+        sub = Subscription.objects.get(organization=self.org)
+        self.assertLess((sub.period_end - sub.period_start).days, 50)   # 30 + rolled-over trial days
+
+    def test_expired_or_wrong_code_is_rejected_at_start(self):
+        self.assertEqual(self._start(promo_code="nope").status_code, 400)
+        with override_settings(BLACKFRIDAY_ENDS="2000-01-01"):
+            self.assertEqual(self._start(promo_code="BF8899").status_code, 400)

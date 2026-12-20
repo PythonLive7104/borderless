@@ -101,6 +101,16 @@ def period_multiplier(code: str, plan_slug: str, interval: str | None = None) ->
     return 1
 
 
+def locked_multiplier(plan_slug: str, interval: str | None = None) -> int:
+    """The multiplier for a code that was ALREADY validated earlier (a BTC payment
+    started inside the campaign and confirmed by an admin afterwards). It skips
+    the live on/off and end-date check on purpose — the customer qualified when
+    they paid — but still enforces the plan and interval rules."""
+    if plan_slug in PROMO_PLANS and interval_ok(plan_slug, interval):
+        return multiplier()
+    return 1
+
+
 def validate(code: str, plan_slug: str, interval: str | None = None) -> dict:
     """Explain a code to the checkout UI: whether it applies, the multiplier, and
     a human message. Never raises — an unknown code is just not valid."""

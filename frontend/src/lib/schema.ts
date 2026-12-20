@@ -14,7 +14,7 @@
  */
 
 export const ORIGIN = "https://trynobot.com";
-const LOGO = `${ORIGIN}/og-image.png`;
+const LOGO = `${ORIGIN}/icon-512.png`;   // square mark: what search engines want for an organisation logo
 
 /** Stable @id values so the graph can cross-reference rather than repeat. */
 export const ORG_ID = `${ORIGIN}/#organization`;

@@ -36,7 +36,7 @@ def address() -> str:
     return (getattr(settings, "BTC_PAYMENT_ADDRESS", "") or "").strip()
 
 
-def create_request(organization, plan, interval, user, amount_usd) -> BtcPayment:
+def create_request(organization, plan, interval, user, amount_usd, promo_code="") -> BtcPayment:
     """Record a pending BTC payment. Does not touch the subscription."""
     interval = (interval or WEEKLY).lower()
     if interval not in INTERVAL_DAYS:
@@ -48,6 +48,7 @@ def create_request(organization, plan, interval, user, amount_usd) -> BtcPayment
         amount_usd=Decimal(str(amount_usd)),
         address=address(),
         created_by=user,
+        promo_code=promo_code or "",
         status=BtcPayment.Status.PENDING,
     )
 
@@ -109,7 +110,8 @@ def confirm(payment: BtcPayment, admin_user=None) -> bool:
         # real money changed hands, so the referral payout fires, keyed on this
         # payment's id so confirming twice can never pay a referrer twice.
         from apps.billing.views import _activate
-        _activate(sub, payment.plan, payment.interval, paid_ref=f"btc:{payment.id}")
+        _activate(sub, payment.plan, payment.interval, paid_ref=f"btc:{payment.id}",
+                  promo=payment.promo_code, promo_locked=bool(payment.promo_code))
 
     payment.status = BtcPayment.Status.CONFIRMED
     payment.reviewed_by = admin_user

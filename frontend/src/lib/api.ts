@@ -850,8 +850,9 @@ export const billingApi = {
   setAutoRenew: (orgId: number, enabled: boolean) =>
     http.post<Subscription>("/billing/auto-renew/", { organization: orgId, enabled }),
   usage: (orgId: number) => http.get<Usage>(`/billing/usage/?organization=${orgId}`),
-  btcStart: (orgId: number, plan: string, interval: BillingInterval = "weekly") =>
-    http.post<BtcPayment>("/billing/btc/start/", { organization: orgId, plan, interval }),
+  btcStart: (orgId: number, plan: string, interval: BillingInterval = "weekly", promoCode = "") =>
+    http.post<BtcPayment>("/billing/btc/start/",
+      { organization: orgId, plan, interval, ...(promoCode ? { promo_code: promoCode } : {}) }),
   btcStatus: (orgId: number) =>
     http.get<{ payment: BtcPayment | null }>(`/billing/btc/status/?organization=${orgId}`),
 };
@@ -867,6 +868,7 @@ export interface BtcPayment {
   address: string;
   status: "pending" | "confirmed" | "rejected";
   tx_reference: string;
+  promo_code?: string;
   created_at: string;
   reviewed_at: string | null;
 }

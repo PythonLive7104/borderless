@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { billingApi, type BillingInterval, type BtcPayment, type PaymentMethods, type Plan } from "../../lib/api";
+import { billingApi, type BillingInterval, type BtcPayment, type PaymentMethods, type Plan, type PromoInfo } from "../../lib/api";
 import { useDialog } from "../../context/DialogContext";
 import Modal from "../ui/Modal";
 import { INTERVAL_DAYS, INTERVAL_NOUN, priceFor } from "../../lib/billing";
@@ -18,7 +18,9 @@ import { feeOn } from "../../lib/usePaymentMethods";
 
 const INTERVALS: BillingInterval[] = ["weekly", "monthly", "yearly"];
 
-export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods, defaultPlan, defaultInterval }: {
+export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods, defaultPlan, defaultInterval, promo, initialCode }: {
+  promo?: PromoInfo | null;         // the live Black Friday promo, if any
+  initialCode?: string;             // a code the buyer already typed on the plan cards
   orgId: number;
   plans: Plan[];
   enabled: boolean;
@@ -35,6 +37,7 @@ export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods,
   const [pending, setPending] = useState<BtcPayment | null>(null);   // existing unpaid request
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [code, setCode] = useState(initialCode || "");
 
   // Default the plan selection to the first real (priced) plan.
   useEffect(() => {
@@ -61,11 +64,20 @@ export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods,
   const total = Math.round((base + fee) * 100) / 100;
   const offered = (p: Plan, iv: BillingInterval) => priceFor(p, iv) > 0;
 
+  // Promo: shown only while it's live and applies to this plan + duration. The
+  // server re-validates; this just previews and decides whether to send the code.
+  const promoApplies = !!promo?.active && !!plan &&
+    (promo.plans ?? [promo.plan]).includes(plan.slug) &&
+    (!promo.intervals?.[plan.slug] || promo.intervals[plan.slug].includes(interval));
+  const typed = code.trim();
+  const codeValid = promoApplies && typed.toLowerCase() === (promo?.code ?? "").toLowerCase();
+  const mult = promo?.multiplier ?? 1;
+
   async function generate() {
     if (!plan) return;
     setBusy(true);
     try {
-      const p = await billingApi.btcStart(orgId, plan.slug, interval);
+      const p = await billingApi.btcStart(orgId, plan.slug, interval, promoApplies ? typed : "");
       setCreated(p);
       setPending(p);
     } catch (e: any) {
@@ -163,6 +175,22 @@ export default function BtcPayPanel({ orgId, plans, enabled, canManage, methods,
               </div>
               <div className="mt-1 text-xs text-fg-dim">{INTERVAL_DAYS[interval]} days of access</div>
             </div>
+
+            {promoApplies && (
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-fg-dim">Promo code</div>
+                <input value={code} onChange={(e) => setCode(e.target.value)}
+                  placeholder="Enter promo code" aria-label="Black Friday promo code"
+                  className="mt-2 w-full rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm" />
+                {typed && (
+                  <div className={`mt-1 text-xs ${codeValid ? "text-emerald-600" : "text-fg-dim"}`}>
+                    {codeValid
+                      ? `✓ ${mult}× applied — ${INTERVAL_DAYS[interval] * mult} days of access for the same price`
+                      : "Code will be checked when you continue."}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Amount */}
             <div className="rounded-xl bg-bg-soft p-4">

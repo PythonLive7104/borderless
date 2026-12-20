@@ -8,7 +8,8 @@ const template = fs.readFileSync(path.join(dist, "index.html"), "utf-8");
 const BRAND = "TryNoBot";
 // Canonical origin for absolute URLs (og:url, canonical, sitemap).
 const ORIGIN = (process.env.SITE_ORIGIN || "https://trynobot.com").replace(/\/$/, "");
-const OG_IMAGE = `${ORIGIN}/og-image.png`;
+// Keep ?v= in step with index.html: it busts social-network preview caches.
+const OG_IMAGE = `${ORIGIN}/og-image.png?v=3`;
 
 // The route list — including the comparison and blog pages generated from
 // data/comparisons.ts and data/posts.ts — comes from the SSR bundle, so it
@@ -41,7 +42,10 @@ function withHead(html, title, desc, routePath) {
   html = html.replace(/<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${url}">`);
   html = html.replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${attr(full)}">`);
   html = html.replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${attr(desc)}">`);
-  const tw = `<meta name="twitter:title" content="${attr(full)}"><meta name="twitter:description" content="${attr(desc)}"><meta name="twitter:image" content="${OG_IMAGE}">`;
+  const tw = `<meta name="twitter:title" content="${attr(full)}"><meta name="twitter:description" content="${attr(desc)}">`;
+  // og:image / twitter:image already ship in index.html (one tag each). Appending
+  // a second twitter:image here, as this used to, gave crawlers two to choose from.
+  html = html.replace(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${OG_IMAGE}"`);
   return html.replace("</head>", tw + "</head>");
 }
 

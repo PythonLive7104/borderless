@@ -52,8 +52,18 @@ class BtcStartView(views.APIView):
         fee = payment_methods.fee_for(amount)
         total = round(float(amount) + float(fee), 2)
 
+        # Black Friday code: validated now, while the campaign is running, and
+        # stored on the payment so the admin's later confirmation still grants it.
+        from . import promo as promo_mod
+        promo_code = (request.data.get("promo_code") or "").strip()
+        if promo_code:
+            v = promo_mod.validate(promo_code, plan.slug, interval)
+            if not v["valid"]:
+                return Response({"detail": v["message"] or "That code isn't valid."}, status=400)
+
         sub = _get_subscription(org_id)
-        payment = btcpay.create_request(sub.organization, plan, interval, request.user, total)
+        payment = btcpay.create_request(sub.organization, plan, interval, request.user, total,
+                                        promo_code=promo_code)
         return Response(BtcPaymentSerializer(payment).data, status=201)
 
 

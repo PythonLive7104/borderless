@@ -398,6 +398,10 @@ class BtcPayment(models.Model):
                                     on_delete=models.SET_NULL, related_name="+")
     reviewed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # A promo code that was valid when the customer started this payment. Admin
+    # confirmation can land hours or days later, possibly after the campaign
+    # ended; the offer is honoured because the code was valid at request time.
+    promo_code = models.CharField(max_length=40, blank=True, default="")
 
     class Meta:
         ordering = ["-created_at"]

@@ -201,7 +201,8 @@ def _notify_activation(sub, plan):
     )
 
 
-def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
+def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = "",
+              promo_locked: bool = False):
     """Apply a plan to a subscription.
 
     `paid_ref` is set ONLY by the paths where real money changed hands — the
@@ -218,7 +219,11 @@ def _activate(sub, plan, interval=None, paid_ref: str = "", promo: str = ""):
     """
     from apps.billing import promo as promo_mod
     code = promo or sub.pending_promo
-    mult = promo_mod.period_multiplier(code, plan.slug, interval)
+    if promo_locked and code:
+        # Validated when the payment began (BTC); don't re-check the campaign clock.
+        mult = promo_mod.locked_multiplier(plan.slug, interval)
+    else:
+        mult = promo_mod.period_multiplier(code, plan.slug, interval)
     sub.start_period(plan, interval, period_multiplier=mult)  # rolls unused days over
     if paid_ref:
         sub.comped = False      # real money arrived: no longer a comp
