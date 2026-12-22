@@ -8,6 +8,13 @@
  * Loaded WITHOUT data-strict on purpose. Strict mode hides the page until the
  * verdict arrives; on a marketing site a blank screen, even briefly, costs more
  * visitors than it could ever save. We want observation here, not enforcement.
+ *
+ * And WITH data-observe: without it the tracker still carries out a "block" or
+ * "redirect" verdict, so any traffic rule or risk threshold on our own site
+ * record (e.g. "block VPN / datacenter") would replace trynobot.com with an
+ * "Access denied" page for people on a VPN, VPS or remote desktop — exactly the
+ * people we want to sign up. data-observe makes the tracker record and score
+ * them but never turn them away, whatever rules the site record holds.
  */
 const SITE_ID = ((import.meta as any).env?.VITE_SELF_SITE_ID as string | undefined) || "";
 
@@ -20,5 +27,6 @@ export function initSelfTracker() {
   s.async = true;
   s.src = `${window.location.origin}/bl.js`;
   s.setAttribute("data-site-id", SITE_ID);
+  s.setAttribute("data-observe", "1");   // score, never block: see the note above
   document.head.appendChild(s);
 }

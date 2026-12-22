@@ -10,6 +10,12 @@
   // visitor never sees the content. It ALWAYS reveals again on a timer, so a
   // slow or failed check can't white-screen real people.
   var strict = script.getAttribute('data-strict') === '1';
+  // data-observe="1": watch and score, never act. The verdict is still computed
+  // and recorded for the dashboard, but a block or redirect is not carried out in
+  // the visitor's browser. For a site that wants the data without ever turning a
+  // real person away (our own marketing site, where visitors on VPNs, VPS and
+  // remote desktops are legitimate and welcome).
+  var observe = script.getAttribute('data-observe') === '1';
   var revealTimer = 0, revealed = false;
   // How long strict mode will wait on a hung request before giving up and
   // showing the page. Overridable per site with data-strict-ms for anyone whose
@@ -256,6 +262,7 @@
   // "redirect" was ever acted on.
   function act(d) {
     if (!d) { reveal(); return; }
+    if (observe) { reveal(); return; }   // observe-only: never redirect or deny
     if (d.action === 'redirect' && d.redirect) {
       // Only ever navigate to an absolute http(s) URL, never javascript: or data:.
       if (/^https?:\/\//i.test(d.redirect)) { location.replace(d.redirect); return; }

@@ -148,7 +148,10 @@ func (h *handler) preview(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	// The budget has to cover the IP-intelligence lookup below (up to
+	// intelSyncTimeout) plus the local Redis/DNS work after it; a flat 900ms
+	// would leave the rest with a deadline that is already spent.
+	ctx, cancel := context.WithTimeout(context.Background(), intelSyncTimeout()+900*time.Millisecond)
 	defer cancel()
 
 	// GET is allowed so the endpoint can be tried with curl; the client
@@ -192,8 +195,7 @@ func (h *handler) preview(w http.ResponseWriter, r *http.Request) {
 		humanInteraction = p.BH.Human
 	}
 
-	intel := h.knownIntel(ctx, fp.IP)
-	h.warmIntel(fp.IP, intel.ISP != "") // populates the shared cache for next time
+	intel := h.previewIntel(ctx, fp.IP)
 
 	result := risk.Evaluate(risk.Input{
 		KnownBot:            fp.IsBot,
@@ -247,4 +249,38 @@ func (h *handler) preview(w http.ResponseWriter, r *http.Request) {
 		},
 		TookMS: time.Since(started).Milliseconds(),
 	})
+}
+
+// previewIntel is what we know about the caller's network, looked up NOW when we
+// have never seen the address.
+//
+// The preview used to read only the cache and fill it in the background "for
+// next time". For a first-time visitor that meant no ISP, no connection type and
+// no VPN or datacenter flags at all, so the panel scored them as clean and told
+// them "Not using a VPN or proxy" and "Not a datacenter IP" without having
+// checked either. That is wrong precisely for the people who are on a VPN, a VPS
+// or a remote desktop, and it hid the Network and Connection rows.
+//
+// The lookup is bounded by intelSyncTimeout, so a slow provider never holds the
+// panel up: past the deadline we answer with whatever the cache holds and the
+// goroutine keeps going to fill the cache for the next load. Both the endpoint's
+// per-IP rate limit and the 24h cache keep this to a bounded number of provider
+// calls. What lookupIP stores is facts about the ADDRESS (its network, whether it
+// is a datacenter or proxy), shared with every other surface — nothing about this
+// person's behaviour or fingerprint, which is what the guard test is protecting.
+func (h *handler) previewIntel(ctx context.Context, ip string) ipIntel {
+	known := h.knownIntel(ctx, ip)
+	if ip == "" || known.ISP != "" || !intelProviderConfigured() {
+		return known
+	}
+	done := make(chan ipIntel, 1)
+	go func() { done <- h.lookupIP(context.Background(), ip) }()
+	select {
+	case got := <-done:
+		if got.ISP != "" || got.ConnType != "" || got.flagged() {
+			return got
+		}
+	case <-time.After(intelSyncTimeout()):
+	}
+	return known
 }

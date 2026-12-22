@@ -155,3 +155,20 @@ func quotedArgsOf(src, fn string) []string {
 		}
 	}
 }
+
+func TestPreviewLooksUpAFirstTimeVisitorInsteadOfScoringThemAsClean(t *testing.T) {
+	// Reading only the cache meant a first-time visitor had no network data, so
+	// the panel told a VPN / VPS / RDP user "Not using a VPN or proxy" without
+	// ever checking. The preview must do a bounded lookup when it has no record.
+	src, _ := os.ReadFile("preview.go")
+	code := stripComments(string(src))
+	if !strings.Contains(code, "previewIntel(ctx, fp.IP)") {
+		t.Error("preview no longer resolves the caller's network via previewIntel")
+	}
+	if !strings.Contains(code, "h.lookupIP(") {
+		t.Error("previewIntel no longer performs a lookup for an address with no cached record")
+	}
+	if !strings.Contains(code, "intelSyncTimeout()") {
+		t.Error("the lookup must be bounded by intelSyncTimeout so a slow provider cannot stall the panel")
+	}
+}

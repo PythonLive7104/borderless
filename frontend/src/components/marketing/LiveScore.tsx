@@ -72,12 +72,36 @@ const VERDICT = {
 function passedChecks(v: PreviewVisitor, hadFingerprint: boolean): string[] {
   const out: string[] = [];
   if (hadFingerprint) out.push("Real browser fingerprint");
-  if (v.connection && !v.is_datacenter) out.push(`${v.connection} connection`);
-  if (!v.is_vpn && !v.is_proxy) out.push("Not using a VPN or proxy");
-  if (!v.is_datacenter) out.push("Not a datacenter IP");
+  // Only claim the network checks when the network was actually identified. With
+  // no network data, "Not using a VPN" would be a statement we never checked —
+  // and the wrong one for someone on a VPN, VPS or remote desktop.
+  const networkKnown = !!(v.isp || v.connection);
+  if (networkKnown) {
+    if (v.connection && !v.is_datacenter) out.push(`${v.connection} connection`);
+    if (!v.is_vpn && !v.is_proxy) out.push("Not using a VPN or proxy");
+    if (!v.is_datacenter) out.push("Not a datacenter IP");
+  } else {
+    out.push("Network type couldn't be identified for this address");
+  }
   if (v.has_ja3) out.push("TLS fingerprint matches a real browser");
   out.push("Not on any known-bot list");
   return out;
+}
+
+/** "NG" -> "Nigeria (NG)". Falls back to the bare code where the browser can't name it. */
+function countryLabel(code: string): string {
+  if (!code) return "";
+  try {
+    const name = new Intl.DisplayNames(["en"], { type: "region" }).of(code.toUpperCase());
+    return name && name !== code ? `${name} (${code.toUpperCase()})` : code;
+  } catch { return code; }
+}
+
+/** The browser's own language tag and time zone, read locally. */
+function browserLocale() {
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* ignore */ }
+  return { tz, lang: navigator.language || "" };
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -167,11 +191,13 @@ export default function LiveScore({
             {/* what we saw */}
             <dl className="rounded-xl border border-line bg-bg-soft px-3 py-1">
               <Row label="IP address" value={v!.ip} />
-              <Row label="Location" value={v!.country} />
+              <Row label="Location" value={countryLabel(v!.country)} />
               <Row label="Connection" value={v!.connection || (v!.is_datacenter ? "Data Center" : "")} />
               <Row label="Network" value={v!.isp} />
               <Row label="Device" value={[v!.device, v!.os, v!.os_version].filter(Boolean).join(" · ")} />
               <Row label="Browser" value={[v!.browser, v!.browser_version].filter(Boolean).join(" ")} />
+              <Row label="Language" value={v!.language || browserLocale().lang} />
+              <Row label="Time zone" value={browserLocale().tz} />
             </dl>
 
             {/* why */}
